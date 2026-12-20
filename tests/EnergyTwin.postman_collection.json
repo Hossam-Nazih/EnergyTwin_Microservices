@@ -1,0 +1,137 @@
+{
+  "info": {
+    "name": "EnergyTwin Smart API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "token", "value": "" },
+    { "key": "buildingId", "value": "1" },
+    { "key": "thresholdId", "value": "1" },
+    { "key": "alertId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "Auth - Register",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/auth/register",
+        "body": { "mode": "raw", "raw": "{\"username\":\"alice\",\"email\":\"alice@example.com\",\"password\":\"s3cret-pass\"}" }
+      }
+    },
+    {
+      "name": "Auth - Login",
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "const data = pm.response.json();",
+            "if (data.accessToken) pm.collectionVariables.set('token', data.accessToken);"
+          ]
+        }
+      }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/auth/login",
+        "body": { "mode": "raw", "raw": "{\"username\":\"alice\",\"password\":\"s3cret-pass\"}" }
+      }
+    },
+    {
+      "name": "Buildings - List",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/buildings"
+      }
+    },
+    {
+      "name": "Predictions - Forecast",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/api/predictions",
+        "body": { "mode": "raw", "raw": "{\"buildingId\":{{buildingId}},\"model\":\"xgboost\"}" }
+      }
+    },
+    {
+      "name": "Thresholds - Create",
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "const d = pm.response.json();",
+            "if (d.id) pm.collectionVariables.set('thresholdId', d.id);"
+          ]
+        }
+      }],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/api/thresholds",
+        "body": { "mode": "raw", "raw": "{\"buildingId\":\"{{buildingId}}\",\"name\":\"Peak Limit\",\"value\":1.2,\"unit\":\"kW\",\"level\":\"CRITICAL\",\"active\":true}" }
+      }
+    },
+    {
+      "name": "Thresholds - List",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/thresholds?buildingId={{buildingId}}"
+      }
+    },
+    {
+      "name": "Thresholds - Update",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/api/thresholds/{{thresholdId}}",
+        "body": { "mode": "raw", "raw": "{\"buildingId\":\"{{buildingId}}\",\"name\":\"Peak Limit\",\"value\":1.4,\"unit\":\"kW\",\"level\":\"WARNING\",\"active\":true}" }
+      }
+    },
+    {
+      "name": "Alerts - List",
+      "event": [{
+        "listen": "test",
+        "script": {
+          "exec": [
+            "const d = pm.response.json();",
+            "if (d.content && d.content.length > 0) pm.collectionVariables.set('alertId', d.content[0].id);"
+          ]
+        }
+      }],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/alerts?buildingId={{buildingId}}&status=OPEN&page=0&size=20"
+      }
+    },
+    {
+      "name": "Alerts - Acknowledge",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/alerts/{{alertId}}/ack"
+      }
+    },
+    {
+      "name": "Thresholds - Delete",
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/thresholds/{{thresholdId}}"
+      }
+    }
+  ]
+}
+

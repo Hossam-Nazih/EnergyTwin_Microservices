@@ -1,0 +1,17 @@
+server:
+  port: 8888
+spring:
+  application:
+    name: config-server
+  profiles:
+    active: native          # read plain files; switch to the "git" backend once config-repo has its own repository
+  cloud:
+    config:
+      server:
+        native:
+          search-locations: ${CONFIG_REPO:file:./config-repo,file:../config-repo}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus

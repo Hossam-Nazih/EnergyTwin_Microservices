@@ -1,0 +1,5 @@
+energytwin:
+  ai:
+    url: ${AI_URL:http://ai-inference:8000}
+    # the first LSTM call of a fresh container is slow
+    read-timeout-ms: 5000

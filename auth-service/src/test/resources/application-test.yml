@@ -1,0 +1,16 @@
+spring:
+  cloud:
+    config:
+      enabled: false
+  datasource:
+    url: jdbc:h2:mem:authtest;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+eureka:
+  client:
+    enabled: false
+energytwin:
+  bootstrap-admin-password: test-admin-password
+management:
+  tracing:
+    enabled: false

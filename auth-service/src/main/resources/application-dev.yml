@@ -1,0 +1,14 @@
+# Run without Docker:  mvn -pl auth-service spring-boot:run -Dspring-boot.run.profiles=dev
+spring:
+  cloud:
+    config:
+      enabled: false
+  datasource:
+    url: jdbc:h2:mem:auth;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+eureka:
+  client:
+    enabled: false
+energytwin:
+  bootstrap-admin-password: dev-admin-password

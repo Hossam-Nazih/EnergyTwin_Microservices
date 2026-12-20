@@ -1,0 +1,61 @@
+# CI tools, separate from the application stack.   From the repository root:
+#   docker compose -f ci/docker-compose.yml --env-file ci/.env up -d
+name: energytwin-ci
+
+services:
+  sonar-db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: ${SONAR_DB_PASSWORD:?set SONAR_DB_PASSWORD in ci/.env}
+      POSTGRES_DB: sonar
+    volumes: [sonar-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sonar"]
+      interval: 5s
+      retries: 20
+
+  sonarqube:
+    image: ${SONARQUBE_IMAGE:-sonarqube:community}
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://sonar-db:5432/sonar
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: ${SONAR_DB_PASSWORD}
+      # smaller heaps than the defaults, so that it can run next to the application on a laptop
+      SONAR_WEB_JAVAOPTS: -Xmx512m -Xms128m
+      SONAR_CE_JAVAOPTS: -Xmx512m -Xms128m
+      SONAR_SEARCH_JAVAOPTS: -Xmx512m -Xms512m
+    volumes:
+      - sonar-data:/opt/sonarqube/data
+      - sonar-extensions:/opt/sonarqube/extensions
+      - sonar-logs:/opt/sonarqube/logs
+    ports: ["127.0.0.1:9000:9000"]
+    depends_on:
+      sonar-db: {condition: service_healthy}
+
+  jenkins:
+    # base image: JDK 21, Maven, docker CLI, and the pipeline, git and junit plugins; Node and Python are added on top
+    build:
+      context: ./jenkins
+      args:
+        BASE_IMAGE: ${JENKINS_BASE_IMAGE:-kit-jenkins:2}
+    image: energytwin-ci-jenkins
+    environment:
+      JENKINS_ADMIN_USER: ${JENKINS_ADMIN_USER:-admin}
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?set JENKINS_ADMIN_PASSWORD in ci/.env}
+      SONAR_HOST_URL: http://sonarqube:9000
+      SONAR_TOKEN: ${SONAR_TOKEN:-}
+    volumes:
+      - jenkins-home:/var/jenkins_home
+      - maven-repo:/opt/m2
+      - ..:/src:ro
+      - ./jenkins/job.groovy:/usr/share/jenkins/ref/init.groovy.d/zz-energytwin-job.groovy.override:ro
+    ports: ["127.0.0.1:8090:8080"]   # 8080 belongs to the API gateway
+
+volumes:
+  sonar-db:
+  sonar-data:
+  sonar-extensions:
+  sonar-logs:
+  jenkins-home:
+  maven-repo:

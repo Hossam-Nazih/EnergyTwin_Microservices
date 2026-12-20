@@ -1,0 +1,21 @@
+# test profile: H2, no broker, no Eureka
+spring:
+  cloud:
+    config:
+      enabled: false
+  datasource:
+    url: jdbc:h2:mem:meter;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+eureka:
+  client:
+    enabled: false
+energytwin:
+  events:
+    enabled: false
+management:
+  health:
+    rabbit:
+      enabled: false
+  tracing:
+    enabled: false

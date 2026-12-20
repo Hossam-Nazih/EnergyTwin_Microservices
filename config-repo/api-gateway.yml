@@ -1,0 +1,4 @@
+energytwin:
+  rate-limit:
+    auth-per-minute: ${RATE_LIMIT_AUTH:30}
+    requests-per-minute: ${RATE_LIMIT_REQUESTS:1200}

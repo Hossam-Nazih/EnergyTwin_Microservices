@@ -1,0 +1,5 @@
+# shared by every service
+management:
+  tracing:
+    sampling:
+      probability: ${TRACING_PROBABILITY:1.0}

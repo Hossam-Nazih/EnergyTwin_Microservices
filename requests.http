@@ -1,0 +1,80 @@
+### Register (public)
+POST http://localhost:8084/api/auth/register
+Content-Type: application/json
+
+{ "username": "alice", "email": "alice@example.com", "password": "s3cret-pass" }
+
+### Login -> copy accessToken into @token below
+POST http://localhost:8084/api/auth/login
+Content-Type: application/json
+
+{ "username": "alice", "password": "s3cret-pass" }
+
+###
+@token = PASTE_ACCESS_TOKEN_HERE
+
+### Current user, through the gateway
+GET http://localhost:8080/api/auth/me
+Authorization: Bearer {{token}}
+
+### --- meter-service (port 8081 direct, or 8080 through the gateway) ---
+### Create a building (ADMIN)
+POST http://localhost:8080/api/buildings
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "code": "B", "name": "Household", "stepMinutes": 60, "unit": "kW" }
+
+### Import the sample window (multipart upload; use curl: curl -F buildingId=1 -F file=@sample-data/sample_B_72h.csv ...)
+### Forecast (needs 72 hourly observations of building 1 and the Python service on port 8000)
+POST http://localhost:8080/api/predictions
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "buildingId": 1, "model": "xgboost" }
+
+### Compare two models on the same window
+POST http://localhost:8080/api/predictions/compare
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "buildingId": 1, "modelA": "xgboost", "modelB": "lstm" }
+
+### Accuracy of archived forecasts whose real value is known
+GET http://localhost:8080/api/predictions/accuracy?buildingId=1&window=100
+Authorization: Bearer {{token}}
+
+### --- threshold-service (port 8083 direct, or 8080 through the gateway) ---
+### Create a threshold
+POST http://localhost:8080/api/thresholds
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "buildingId": "1", "name": "Peak Power Limit", "value": 1.2, "unit": "kW", "level": "CRITICAL", "active": true }
+
+### List thresholds (optional filters: buildingId, active)
+GET http://localhost:8080/api/thresholds?buildingId=1
+Authorization: Bearer {{token}}
+
+### Get threshold by id
+GET http://localhost:8080/api/thresholds/1
+Authorization: Bearer {{token}}
+
+### Update threshold (creator only; 403 otherwise, 409 on duplicate)
+PUT http://localhost:8080/api/thresholds/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "buildingId": "1", "name": "Peak Power Limit", "value": 1.5, "unit": "kW", "level": "WARNING", "active": true }
+
+### List alerts (optional filters: buildingId, status, page, size)
+GET http://localhost:8080/api/alerts?buildingId=1&status=OPEN&page=0&size=20
+Authorization: Bearer {{token}}
+
+### Acknowledge alert (409 if already acknowledged)
+PATCH http://localhost:8080/api/alerts/1/ack
+Authorization: Bearer {{token}}
+
+### Delete threshold (creator only; 403 otherwise)
+DELETE http://localhost:8080/api/thresholds/1
+Authorization: Bearer {{token}}

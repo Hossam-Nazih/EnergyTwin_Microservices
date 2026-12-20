@@ -1,0 +1,178 @@
+# Usage (after `mvn -DskipTests package`):  docker compose up --build
+# Secrets come from .env (see .env.example) - never commit .env
+x-java: &java-env
+  # small heaps: six JVMs and a TensorFlow process must fit on a laptop
+  JAVA_TOOL_OPTIONS: -Xmx256m -XX:+UseSerialGC
+
+services:
+  config-server:
+    build: {context: ., dockerfile: docker/Dockerfile, args: {JAR: config-server/target/config-server-1.0.0.jar}}
+    environment:
+      <<: *java-env
+      CONFIG_REPO: file:/config-repo
+    volumes:
+      - ./config-repo:/config-repo:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8888/actuator/health"]
+      interval: 10s
+      retries: 30
+
+  ai-inference:
+    build: {context: ., dockerfile: inference_service/Dockerfile}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      retries: 30
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${DB_USER:-energytwin}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init-databases.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-energytwin}"]
+      interval: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports: ["127.0.0.1:5672:5672", "127.0.0.1:15672:15672"]
+    healthcheck:
+      # as the rabbitmq user: run as root during start-up, it would create an .erlang.cookie the broker cannot read
+      test: ["CMD", "gosu", "rabbitmq", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      retries: 30
+      start_period: 20s
+
+  zipkin:
+    image: openzipkin/zipkin:3
+    ports: ["9411:9411"]
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports: ["9090:9090"]
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3001:3000"]
+    depends_on: [prometheus]
+
+  discovery-server:
+    build: {context: ., dockerfile: docker/Dockerfile, args: {JAR: discovery-server/target/discovery-server-1.0.0.jar}}
+    environment:
+      <<: *java-env
+      ZIPKIN_URL: http://zipkin:9411/api/v2/spans
+    ports: ["8761:8761"]
+
+  api-gateway:
+    build: {context: ., dockerfile: docker/Dockerfile, args: {JAR: api-gateway/target/api-gateway-1.0.0.jar}}
+    environment:
+      <<: *java-env
+      CONFIG_URL: http://config-server:8888
+      SPRING_PROFILES_ACTIVE: docker
+      EUREKA_URL: http://discovery-server:8761/eureka
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      ZIPKIN_URL: http://zipkin:9411/api/v2/spans
+    ports: ["8080:8080"]
+    depends_on:
+      discovery-server: {condition: service_started}
+      config-server: {condition: service_healthy}
+
+  auth-service:
+    build: {context: ., dockerfile: docker/Dockerfile, args: {JAR: auth-service/target/auth-service-1.0.0.jar}}
+    environment:
+      <<: *java-env
+      CONFIG_URL: http://config-server:8888
+      SPRING_PROFILES_ACTIVE: docker
+      EUREKA_URL: http://discovery-server:8761/eureka
+      DB_URL: jdbc:postgresql://postgres:5432/auth_db
+      DB_USER: ${DB_USER:-energytwin}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      ADMIN_BOOTSTRAP_PASSWORD: ${ADMIN_BOOTSTRAP_PASSWORD:-}
+      ZIPKIN_URL: http://zipkin:9411/api/v2/spans
+    depends_on:
+      config-server: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+      discovery-server: {condition: service_started}
+
+  meter-service:
+    build: {context: ., dockerfile: docker/Dockerfile, args: {JAR: meter-service/target/meter-service-1.0.0.jar}}
+    environment:
+      <<: *java-env
+      CONFIG_URL: http://config-server:8888
+      SPRING_PROFILES_ACTIVE: docker
+      EUREKA_URL: http://discovery-server:8761/eureka
+      DB_URL: jdbc:postgresql://postgres:5432/meter_db
+      DB_USER: ${DB_USER:-energytwin}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      RABBIT_HOST: rabbitmq
+      ZIPKIN_URL: http://zipkin:9411/api/v2/spans
+    depends_on:
+      config-server: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+      discovery-server: {condition: service_started}
+
+  energy-forecast-service:
+    build: {context: ., dockerfile: docker/Dockerfile, args: {JAR: energy-forecast-service/target/energy-forecast-service-1.0.0.jar}}
+    environment:
+      <<: *java-env
+      CONFIG_URL: http://config-server:8888
+      SPRING_PROFILES_ACTIVE: docker
+      EUREKA_URL: http://discovery-server:8761/eureka
+      DB_URL: jdbc:postgresql://postgres:5432/forecast_db
+      DB_USER: ${DB_USER:-energytwin}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      RABBIT_HOST: rabbitmq
+      ZIPKIN_URL: http://zipkin:9411/api/v2/spans
+    depends_on:
+      config-server: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+      discovery-server: {condition: service_started}
+
+  threshold-service:
+    build: {context: ., dockerfile: docker/Dockerfile, args: {JAR: threshold-service/target/threshold-service-1.0.0.jar}}
+    environment:
+      <<: *java-env
+      CONFIG_URL: http://config-server:8888
+      SPRING_PROFILES_ACTIVE: docker
+      EUREKA_URL: http://discovery-server:8761/eureka
+      DB_URL: jdbc:postgresql://postgres:5432/threshold_db
+      DB_USER: ${DB_USER:-energytwin}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      RABBIT_HOST: rabbitmq
+      ZIPKIN_URL: http://zipkin:9411/api/v2/spans
+    depends_on:
+      config-server: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+      discovery-server: {condition: service_started}
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8080}
+    ports: ["3000:3000"]
+    depends_on: [api-gateway]
+
+volumes:
+  pgdata:

@@ -1,0 +1,75 @@
+server:
+  port: 8082
+spring:
+  application:
+    name: energy-forecast-service
+  config:
+    import: "optional:configserver:${CONFIG_URL:http://localhost:8888}"
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/forecast_db}
+    username: ${DB_USER:energytwin}
+    password: ${DB_PASSWORD:energytwin}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    port: 5672
+    publisher-confirm-type: simple
+    connection-timeout: 5s
+    listener:
+      simple:
+        acknowledge-mode: auto
+        default-requeue-rejected: false      # after the retries below, the message goes to the .dlq queue
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+          multiplier: 3
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+energytwin:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-secret-change-me-dev-only-secret-change-me}
+  events:
+    enabled: ${EVENTS_ENABLED:true}
+  meter:
+    url: ${METER_URL:http://meter-service}          # resolved through Eureka (load balanced)
+  ai:
+    url: ${AI_URL:http://localhost:8000}
+    connect-timeout-ms: 1000
+    read-timeout-ms: 3000
+  forecast:
+    window: 72
+resilience4j:
+  circuitbreaker:
+    instances:
+      ai:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        ignore-exceptions:
+          - ma.emsi.energytwin.forecast.client.ClientRejectedException
+  retry:
+    instances:
+      ai:
+        max-attempts: 3
+        wait-duration: 200ms
+        ignore-exceptions:
+          - ma.emsi.energytwin.forecast.client.ClientRejectedException
+          - org.springframework.web.server.ResponseStatusException
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  tracing:
+    sampling:
+      probability: ${TRACING_PROBABILITY:1.0}
+  zipkin:
+    tracing:
+      endpoint: ${ZIPKIN_URL:http://localhost:9411/api/v2/spans}

@@ -1,0 +1,26 @@
+
+
+spring:
+  datasource:
+    url: jdbc:h2:mem:forecast;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+  cloud:
+    config:
+      enabled: false
+    loadbalancer:
+      enabled: false
+eureka:
+  client:
+    enabled: false
+energytwin:
+  events:
+    enabled: false
+  meter:
+    url: http://localhost:8081
+management:
+  health:
+    rabbit:
+      enabled: false
+  tracing:
+    enabled: false
