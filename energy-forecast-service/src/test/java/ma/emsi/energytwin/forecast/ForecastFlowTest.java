@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.verify;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -48,6 +49,7 @@ class ForecastFlowTest {
     @Autowired ForecastService service;
     @MockBean MeterClient meter;
     @MockBean AiInferenceClient ai;
+    @Autowired ma.emsi.energytwin.forecast.service.ForecastService forecasts;
 
     String auth() {
         return "Bearer " + new JwtTokenUtil(SECRET).createAccessToken(UUID.randomUUID().toString(), "t", List.of("USER"), 600);
@@ -106,6 +108,18 @@ class ForecastFlowTest {
         mvc.perform(get("/api/predictions/accuracy").param("buildingId", "7").header("Authorization", auth()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.n").value(3))
                 .andExpect(jsonPath("$.byModel.xgboost.n").value(2)).andExpect(jsonPath("$.byModel.lstm.n").value(1));
+    }
+
+    /** XGBoost of building A needs 144 steps; a building with less history is still served with 72. */
+    @Test
+    void asksForTheLongWindowAndFallsBackToTheShortOne() {
+        doThrow(new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Not enough observations"))
+                .when(meter).window(1L, 144);
+        when(meter.window(1L, 72)).thenReturn(window());
+        when(ai.predict(any())).thenReturn(aiAnswer(2.5));
+        forecasts.predict(1L, "xgboost");
+        verify(meter).window(1L, 144);
+        verify(meter).window(1L, 72);
     }
 
     @Test

@@ -3,4 +3,5 @@ energytwin:
     connect-timeout-ms: 1000
     read-timeout-ms: 3000
   forecast:
-    window: 72
+    window: 144        # the longest history any model needs (XGBoost, building A)
+    min-window: 72

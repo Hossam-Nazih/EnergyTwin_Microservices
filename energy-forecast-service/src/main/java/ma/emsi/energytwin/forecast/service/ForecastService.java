@@ -30,20 +30,23 @@ public class ForecastService {
     private final ForecastRepository repo;
     private final ForecastOutbox outbox;
     private final int window;
+    private final int minWindow;
 
     public ForecastService(MeterClient meter, AiInferenceClient ai, ForecastRepository repo, ForecastOutbox outbox,
-                           @Value("${energytwin.forecast.window}") int window) {
+                           @Value("${energytwin.forecast.window}") int window,
+                           @Value("${energytwin.forecast.min-window:72}") int minWindow) {
         this.meter = meter;
         this.ai = ai;
         this.repo = repo;
         this.outbox = outbox;
         this.window = window;
+        this.minWindow = minWindow;
     }
 
     /** Predict the next step of a building with one model, archive it and announce it (ForecastCreated). */
     public PredictionDto predict(long buildingId, String model) {
         String m = checkModel(model == null ? "xgboost" : model);
-        MeterWindow w = meter.window(buildingId, window);
+        MeterWindow w = history(buildingId);
         Forecast forecast = run(buildingId, m, w);
         forecast.markEventPending();
         Forecast f = repo.save(forecast);
@@ -55,10 +58,23 @@ public class ForecastService {
     public ComparisonDto compare(long buildingId, String modelA, String modelB) {
         String a = checkModel(modelA == null ? "xgboost" : modelA), b = checkModel(modelB == null ? "lstm" : modelB);
         if (a.equals(b)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose two different models");
-        MeterWindow w = meter.window(buildingId, window);
+        MeterWindow w = history(buildingId);
         PredictionDto pa = toDto(repo.save(run(buildingId, a, w)));
         PredictionDto pb = toDto(repo.save(run(buildingId, b, w)));
         return new ComparisonDto(buildingId, pa, pb, Math.abs(pa.predictedValue() - pb.predictedValue()));
+    }
+
+    /**
+     * The models need different amounts of history (up to 144 steps); ai-inference takes what each one needs from the
+     * end. A building that has less can still be served by the models with a shorter window.
+     */
+    private MeterWindow history(long buildingId) {
+        try {
+            return meter.window(buildingId, window);
+        } catch (ResponseStatusException e) {
+            if (e.getStatusCode() != HttpStatus.UNPROCESSABLE_ENTITY) throw e;
+            return meter.window(buildingId, minWindow);
+        }
     }
 
     private Forecast run(long buildingId, String model, MeterWindow w) {

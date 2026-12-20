@@ -34,8 +34,10 @@ public class AiInferenceClient {
         this.rest = RestClient.builder().baseUrl(url).requestFactory(f).build();
     }
 
-    @CircuitBreaker(name = "ai", fallbackMethod = "rejected")
-    @Retry(name = "ai")
+    // Retry wraps the circuit breaker, so the fallback must be on @Retry: on the inner annotation it would turn
+    // the first failure into a 503 before any retry could happen
+    @Retry(name = "ai", fallbackMethod = "rejected")
+    @CircuitBreaker(name = "ai")
     public AiResponse predict(AiRequest req) {
         return rest.post().uri("/predict").body(req).retrieve()
                 .onStatus(s -> s.is4xxClientError(), (rq, rs) -> {
