@@ -1,7 +1,7 @@
 # EnergyTwin Smart - microservices
 
 Energy consumption forecasting with live threshold alerts: Java 21 / Spring Boot 3.3 microservices, a Python AI service
-(XGBoost, LSTM, LSTM + attention), a React dashboard, Docker Compose, and CI with Jenkins and SonarQube.
+(deep learning only: TFT (default), WaveNet, BiLSTM and BiGRU with attention, GRU, LSTM), a React dashboard, Docker Compose, and CI with Jenkins and SonarQube.
 Implements the architecture of the Sprint 1-2 design document (EMSI, 2026).
 
 ## Services
@@ -35,7 +35,8 @@ On other systems: copy `.env.example` to `.env`, set values, `mvn -DskipTests pa
 `mvn install`, then each service with H2 and no broker:
 `mvn -pl auth-service spring-boot:run -Dspring-boot.run.profiles=dev` (same for the other services).
 The AI service: in `inference_service/`, `pip install -r requirements.txt` then `python -m uvicorn app:app --port 8000`.
-Sample requests: `requests.http`; data to import: `sample-data/sample_B_72h.csv`.
+Sample requests: `requests.http`; data to import: `sample-data/sample_B_14d.csv`.
+The models need at least one week of measurements (169 hourly values for building B, 1009 ten-minute values for A).
 
 ## CI
 
@@ -53,7 +54,7 @@ checks the Compose file, then runs the SonarQube analysis and quality gate. Setu
 
 * Config Server reads a folder (`config-repo/`), not a separate Git repository. No secrets are stored there.
 * forecast to ai-inference uses Spring `RestClient`, the design says `WebClient`.
-* No automatic fallback to XGBoost when another model fails (optional in the design).
+* No automatic fallback to another model when another model fails (optional in the design).
 
 ## Threshold service, dashboard and monitoring
 

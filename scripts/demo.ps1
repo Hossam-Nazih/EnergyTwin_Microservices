@@ -24,8 +24,8 @@ if (-not $building) {
 $buildingId = $building.id
 Write-Host "   Using buildingId=$buildingId"
 
-Write-Host "3. Importing sample-data/sample_B_72h.csv..." -ForegroundColor Cyan
-$csvPath = Join-Path $PSScriptRoot "..\sample-data\sample_B_72h.csv"
+Write-Host "3. Importing sample-data/sample_B_14d.csv..." -ForegroundColor Cyan
+$csvPath = Join-Path $PSScriptRoot "..\sample-data\sample_B_14d.csv"
 $importRes = curl.exe -s -X POST -H "Authorization: Bearer $($login.accessToken)" -F "file=@$csvPath" "$Gateway/api/data/import?buildingId=$buildingId" | ConvertFrom-Json
 $jobId = $importRes.jobId
 do {
@@ -41,7 +41,7 @@ $threshold = Invoke-RestMethod -Method Post -Uri "$Gateway/api/thresholds" -Head
 Write-Host "   Created threshold #$($threshold.id)"
 
 Write-Host "5. Running XGBoost forecast..." -ForegroundColor Cyan
-$pBody = @{ buildingId = $buildingId; model = "xgboost" } | ConvertTo-Json
+$pBody = @{ buildingId = $buildingId; model = "tft" } | ConvertTo-Json
 $pred = Invoke-RestMethod -Method Post -Uri "$Gateway/api/predictions" -Headers $headers -ContentType "application/json" -Body $pBody
 Write-Host "   Predicted: $($pred.predictedValue) $($pred.unit) (90% CI: $($pred.intervalLow) - $($pred.intervalHigh))"
 

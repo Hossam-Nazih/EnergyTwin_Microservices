@@ -26,7 +26,7 @@ class AiResilienceTest {
     void outageBecomes503() {
         long t0 = System.currentTimeMillis();
         ResponseStatusException e = assertThrows(ResponseStatusException.class,
-                () -> ai.predict(new AiRequest("B", "xgboost", List.of("2024-01-01T00:00:00"), Map.of())));
+                () -> ai.predict(new AiRequest("B", "bigru_attention", List.of("2024-01-01T00:00:00"), Map.of())));
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, e.getStatusCode());
         assertEquals(true, System.currentTimeMillis() - t0 < 5000, "should fail fast");
     }

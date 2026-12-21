@@ -1,7 +1,7 @@
 # Usage (after `mvn -DskipTests package`):  docker compose up --build
 # Secrets come from .env (see .env.example) - never commit .env
 x-java: &java-env
-  # small heaps: six JVMs and a TensorFlow process must fit on a laptop
+  # small heaps: six JVMs and a PyTorch process must fit on a laptop
   JAVA_TOOL_OPTIONS: -Xmx256m -XX:+UseSerialGC
 
 services:

@@ -25,20 +25,20 @@ Content-Type: application/json
 
 { "code": "B", "name": "Household", "stepMinutes": 60, "unit": "kW" }
 
-### Import the sample window (multipart upload; use curl: curl -F buildingId=1 -F file=@sample-data/sample_B_72h.csv ...)
-### Forecast (needs 72 hourly observations of building 1 and the Python service on port 8000)
+### Import the sample window (multipart upload; use curl: curl -F buildingId=1 -F file=@sample-data/sample_B_14d.csv ...)
+### Forecast (needs 169 hourly observations (one week) of building 1 and the Python service on port 8000)
 POST http://localhost:8080/api/predictions
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{ "buildingId": 1, "model": "xgboost" }
+{ "buildingId": 1, "model": "tft" }
 
 ### Compare two models on the same window
 POST http://localhost:8080/api/predictions/compare
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{ "buildingId": 1, "modelA": "xgboost", "modelB": "lstm" }
+{ "buildingId": 1, "modelA": "tft", "modelB": "bigru_attention" }
 
 ### Accuracy of archived forecasts whose real value is known
 GET http://localhost:8080/api/predictions/accuracy?buildingId=1&window=100

@@ -23,9 +23,9 @@ public final class Dtos {
 
     public record ComparisonDto(Long buildingId, PredictionDto a, PredictionDto b, double differenceAbs) {}
 
-    public record ModelAccuracy(long n, double mae) {}
+    public record ModelAccuracy(long n, double mae, double coverage) {}
 
-    public record AccuracyDto(Long buildingId, long n, double mae, double rmse, Map<String, ModelAccuracy> byModel) {}
+    public record AccuracyDto(Long buildingId, long n, double mae, double rmse, double coverage, Map<String, ModelAccuracy> byModel) {}
 
     // ---- what meter-service returns (unknown fields ignored)
     @JsonIgnoreProperties(ignoreUnknown = true)

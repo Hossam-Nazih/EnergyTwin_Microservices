@@ -4,13 +4,13 @@ import { GitCompare } from 'lucide-react';
 import { api, ApiError } from '../api/client';
 import type { AccuracyDto, BuildingDto, ComparisonDto } from '../types';
 
-const MODELS = ['xgboost', 'lstm', 'lstm_attention'];
+const MODELS = ['tft', 'wavenet', 'bilstm_attention', 'bigru_attention', 'gru', 'lstm'];
 
 export function ModelsPage() {
   const [buildings, setBuildings] = useState<BuildingDto[]>([]);
   const [buildingId, setBuildingId] = useState<number | null>(null);
-  const [modelA, setModelA] = useState('xgboost');
-  const [modelB, setModelB] = useState('lstm');
+  const [modelA, setModelA] = useState('tft');
+  const [modelB, setModelB] = useState('bigru_attention');
   const [windowSize, setWindowSize] = useState(100);
 
   const [comparison, setComparison] = useState<ComparisonDto | null>(null);
@@ -167,6 +167,10 @@ export function ModelsPage() {
         </div>
 
         <div className="grid-3" style={{ marginBottom: '1.25rem' }}>
+          <div className="card" style={{ background: 'var(--bg)' }}>
+            <div className="muted">Coverage of the 90% interval</div>
+            <div className="stat-value">{accuracy && accuracy.n > 0 ? `${(accuracy.coverage * 100).toFixed(1)}%` : '-'}</div>
+          </div>
           <div className="card" style={{ background: 'var(--bg)' }}>
             <div className="muted">Evaluated Forecasts</div>
             <div className="stat-value">{accuracy?.n ?? 0}</div>

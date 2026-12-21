@@ -83,7 +83,7 @@ export function ImportPage() {
           </div>
 
           <div className="field">
-            <label>CSV File (e.g. sample_B_72h.csv)</label>
+            <label>CSV File (e.g. sample_B_14d.csv)</label>
             <input
               type="file"
               accept=".csv,text/csv"

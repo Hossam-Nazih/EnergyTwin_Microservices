@@ -61,7 +61,7 @@ class ForecastFlowTest {
     }
 
     AiResponse aiAnswer(double value) {
-        return new AiResponse("B-xgboost-abc", LAST, LAST.plusHours(1), 60, value, "kW", List.of(value - 0.5, value + 0.5), false, 3.4);
+        return new AiResponse("B-bigru_attention-abc", LAST, LAST.plusHours(1), 60, value, "kW", List.of(value - 0.5, value + 0.5), false, 3.4);
     }
 
     String body(String s) { return s; }
@@ -75,12 +75,12 @@ class ForecastFlowTest {
                 .andExpect(status().isUnauthorized());
 
         String res = mvc.perform(post("/api/predictions").header("Authorization", auth()).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"buildingId\":7,\"model\":\"xgboost\"}"))
+                        .content("{\"buildingId\":7,\"model\":\"bigru_attention\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.predictedValue").value(2.5))
                 .andExpect(jsonPath("$.intervalLow").value(2.0))
                 .andExpect(jsonPath("$.alertRaised").value(false))
-                .andExpect(jsonPath("$.model").value("xgboost"))
+                .andExpect(jsonPath("$.model").value("bigru_attention"))
                 .andReturn().getResponse().getContentAsString();
         String id = json.readTree(res).get("id").asText();
 
@@ -96,7 +96,7 @@ class ForecastFlowTest {
         // compare: two different models on the same window
         when(ai.predict(any())).thenReturn(aiAnswer(2.5)).thenReturn(aiAnswer(3.0));
         mvc.perform(post("/api/predictions/compare").header("Authorization", auth()).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"buildingId\":7,\"modelA\":\"xgboost\",\"modelB\":\"lstm\"}"))
+                        .content("{\"buildingId\":7,\"modelA\":\"bigru_attention\",\"modelB\":\"gru\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.differenceAbs").value(0.5));
 
         // the real value arrives (ObservationsImported) -> error computed, accuracy available
@@ -107,19 +107,19 @@ class ForecastFlowTest {
                 .andExpect(jsonPath("$.actualValue").value(2.0)).andExpect(jsonPath("$.absError").value(0.5));
         mvc.perform(get("/api/predictions/accuracy").param("buildingId", "7").header("Authorization", auth()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.n").value(3))
-                .andExpect(jsonPath("$.byModel.xgboost.n").value(2)).andExpect(jsonPath("$.byModel.lstm.n").value(1));
+                .andExpect(jsonPath("$.byModel.bigru_attention.n").value(2)).andExpect(jsonPath("$.byModel.gru.n").value(1));
     }
 
-    /** XGBoost of building A needs 144 steps; a building with less history is still served with 72. */
+    /** Building A needs 1009 steps (one week); a building with less, such as hourly B, is served with 169. */
     @Test
     void asksForTheLongWindowAndFallsBackToTheShortOne() {
         doThrow(new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Not enough observations"))
-                .when(meter).window(1L, 144);
-        when(meter.window(1L, 72)).thenReturn(window());
+                .when(meter).window(1L, 1100);
+        when(meter.window(1L, 169)).thenReturn(window());
         when(ai.predict(any())).thenReturn(aiAnswer(2.5));
-        forecasts.predict(1L, "xgboost");
-        verify(meter).window(1L, 144);
-        verify(meter).window(1L, 72);
+        forecasts.predict(1L, "bigru_attention");
+        verify(meter).window(1L, 1100);
+        verify(meter).window(1L, 169);
     }
 
     @Test

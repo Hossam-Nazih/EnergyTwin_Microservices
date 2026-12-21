@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
 @Service
 public class ForecastService {
 
-    static final Set<String> MODELS = Set.of("xgboost", "lstm", "lstm_attention");
+    static final Set<String> MODELS = Set.of("tft", "wavenet", "bilstm_attention", "bigru_attention", "gru", "lstm");
     private static final Logger log = LoggerFactory.getLogger(ForecastService.class);
 
     private final MeterClient meter;
@@ -34,7 +34,7 @@ public class ForecastService {
 
     public ForecastService(MeterClient meter, AiInferenceClient ai, ForecastRepository repo, ForecastOutbox outbox,
                            @Value("${energytwin.forecast.window}") int window,
-                           @Value("${energytwin.forecast.min-window:72}") int minWindow) {
+                           @Value("${energytwin.forecast.min-window:169}") int minWindow) {
         this.meter = meter;
         this.ai = ai;
         this.repo = repo;
@@ -45,7 +45,7 @@ public class ForecastService {
 
     /** Predict the next step of a building with one model, archive it and announce it (ForecastCreated). */
     public PredictionDto predict(long buildingId, String model) {
-        String m = checkModel(model == null ? "xgboost" : model);
+        String m = checkModel(model == null ? "tft" : model);
         MeterWindow w = history(buildingId);
         Forecast forecast = run(buildingId, m, w);
         forecast.markEventPending();
@@ -56,7 +56,7 @@ public class ForecastService {
 
     /** Two models on exactly the same window. Archived (so accuracy can be compared later) but no event: no alert is raised. */
     public ComparisonDto compare(long buildingId, String modelA, String modelB) {
-        String a = checkModel(modelA == null ? "xgboost" : modelA), b = checkModel(modelB == null ? "lstm" : modelB);
+        String a = checkModel(modelA == null ? "tft" : modelA), b = checkModel(modelB == null ? "bigru_attention" : modelB);
         if (a.equals(b)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose two different models");
         MeterWindow w = history(buildingId);
         PredictionDto pa = toDto(repo.save(run(buildingId, a, w)));
@@ -65,7 +65,7 @@ public class ForecastService {
     }
 
     /**
-     * The models need different amounts of history (up to 144 steps); ai-inference takes what each one needs from the
+     * The models need different amounts of history (one week of history, up to 1009 steps); ai-inference takes what each one needs from the
      * end. A building that has less can still be served by the models with a shorter window.
      */
     private MeterWindow history(long buildingId) {
@@ -104,8 +104,14 @@ public class ForecastService {
         double rmse = Math.sqrt(fs.stream().mapToDouble(f -> f.getAbsError() * f.getAbsError()).average().orElse(Double.NaN));
         Map<String, ModelAccuracy> by = fs.stream().collect(Collectors.groupingBy(Forecast::getModelSlug, TreeMap::new,
                 Collectors.collectingAndThen(Collectors.toList(), l ->
-                        new ModelAccuracy(l.size(), l.stream().mapToDouble(Forecast::getAbsError).average().orElse(Double.NaN)))));
-        return new AccuracyDto(buildingId, fs.size(), fs.isEmpty() ? 0 : mae, fs.isEmpty() ? 0 : rmse, by);
+                        new ModelAccuracy(l.size(), l.stream().mapToDouble(Forecast::getAbsError).average().orElse(Double.NaN), coverage(l)))));
+        return new AccuracyDto(buildingId, fs.size(), fs.isEmpty() ? 0 : mae, fs.isEmpty() ? 0 : rmse, coverage(fs), by);
+    }
+
+    /** Share of real values that fell inside the announced 90 % interval. */
+    private static double coverage(List<Forecast> fs) {
+        return fs.stream().mapToDouble(f -> f.getActualValue() >= f.getIntervalLow() && f.getActualValue() <= f.getIntervalHigh() ? 1 : 0)
+                .average().orElse(0);
     }
 
     // ---- event handlers (idempotent: replaying a message gives the same state)

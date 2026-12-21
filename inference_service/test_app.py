@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from app import app
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MODELS = ("xgboost", "lstm", "lstm_attention")
+MODELS = ("tft", "wavenet", "bilstm_attention", "bigru_attention", "gru", "lstm")
 
 
 @pytest.fixture(scope="module")

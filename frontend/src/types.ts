@@ -81,6 +81,7 @@ export interface ComparisonDto {
 export interface ModelAccuracy {
   n: number;
   mae: number;
+  coverage: number;
 }
 
 export interface AccuracyDto {
@@ -88,6 +89,7 @@ export interface AccuracyDto {
   n: number;
   mae: number;
   rmse: number;
+  coverage: number;
   byModel: Record<string, ModelAccuracy>;
 }
 

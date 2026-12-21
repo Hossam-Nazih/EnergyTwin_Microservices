@@ -24,7 +24,7 @@ export function DashboardPage() {
   const [latestForecast, setLatestForecast] = useState<PredictionDto | null>(null);
   const [openAlerts, setOpenAlerts] = useState<AlertDto[]>([]);
 
-  const [model, setModel] = useState('xgboost');
+  const [model, setModel] = useState('tft');
   const [forecasting, setForecasting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -187,9 +187,12 @@ export function DashboardPage() {
               value={model}
               onChange={(e) => setModel(e.target.value)}
             >
-              <option value="xgboost">XGBoost</option>
+              <option value="tft">TFT (Temporal Fusion Transformer)</option>
+              <option value="wavenet">WaveNet</option>
+              <option value="bilstm_attention">BiLSTM + Attention</option>
+              <option value="bigru_attention">BiGRU + Attention</option>
               <option value="lstm">LSTM</option>
-              <option value="lstm_attention">LSTM + Attention</option>
+              <option value="gru">GRU</option>
             </select>
             <button
               className="btn btn-primary"

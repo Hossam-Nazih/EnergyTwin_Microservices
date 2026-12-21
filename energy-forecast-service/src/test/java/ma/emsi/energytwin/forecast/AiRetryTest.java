@@ -60,7 +60,7 @@ class AiRetryTest {
     @Test
     void threeAttemptsThen503() {
         ResponseStatusException e = assertThrows(ResponseStatusException.class,
-                () -> ai.predict(new AiRequest("B", "xgboost", List.of(), Map.of())));
+                () -> ai.predict(new AiRequest("B", "bigru_attention", List.of(), Map.of())));
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, e.getStatusCode());
         assertEquals(3, HITS.get());
     }
