@@ -40,7 +40,7 @@ $tBody = @{ buildingId = "$buildingId"; name = $tName; value = 0.5; unit = "kW";
 $threshold = Invoke-RestMethod -Method Post -Uri "$Gateway/api/thresholds" -Headers $headers -ContentType "application/json" -Body $tBody
 Write-Host "   Created threshold #$($threshold.id)"
 
-Write-Host "5. Running XGBoost forecast..." -ForegroundColor Cyan
+Write-Host "5. Running TFT forecast..." -ForegroundColor Cyan
 $pBody = @{ buildingId = $buildingId; model = "tft" } | ConvertTo-Json
 $pred = Invoke-RestMethod -Method Post -Uri "$Gateway/api/predictions" -Headers $headers -ContentType "application/json" -Body $pBody
 Write-Host "   Predicted: $($pred.predictedValue) $($pred.unit) (90% CI: $($pred.intervalLow) - $($pred.intervalHigh))"
