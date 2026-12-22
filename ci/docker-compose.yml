@@ -40,6 +40,7 @@ services:
       args:
         BASE_IMAGE: ${JENKINS_BASE_IMAGE:-kit-jenkins:2}
     image: energytwin-ci-jenkins
+    dns: [1.1.1.1, 8.8.8.8]   # the default resolver drops a lookup now and then, which made Maven downloads fail
     environment:
       JENKINS_ADMIN_USER: ${JENKINS_ADMIN_USER:-admin}
       JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?set JENKINS_ADMIN_PASSWORD in ci/.env}

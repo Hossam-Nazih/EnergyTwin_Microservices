@@ -25,7 +25,10 @@ pipeline {
         }
         stage('Build and test') {
             steps {
-                sh 'mvn -B -ntp clean verify'
+                // the CI container's connection to Maven Central drops now and then: retry downloads, then the whole step
+                retry(4) {
+                    sh 'mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 -Dmaven.wagon.http.pool=false -Dmaven.wagon.httpconnection.readTimeout=120000 clean verify'
+                }
             }
             post {
                 always {
