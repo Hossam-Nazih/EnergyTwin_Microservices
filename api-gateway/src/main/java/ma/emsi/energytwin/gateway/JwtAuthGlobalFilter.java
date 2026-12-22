@@ -29,7 +29,7 @@ import java.util.List;
 public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
 
     private static final List<String> PUBLIC_PREFIXES = List.of(
-            "/api/auth/login", "/api/auth/register", "/api/auth/refresh",
+            "/api/auth/login", "/api/auth/register", "/api/auth/refresh", "/api/auth/logout",
             "/actuator/health", "/actuator/prometheus", "/swagger-ui", "/v3/api-docs",
             "/ws/");
 

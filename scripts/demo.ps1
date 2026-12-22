@@ -34,9 +34,9 @@ do {
 } while ($job.status -in @("PENDING", "RUNNING"))
 Write-Host "   Import status: $($job.status) (imported=$($job.rowsImported), imputed=$($job.rowsImputed))"
 
-Write-Host "4. Creating low threshold (0.5 kW CRITICAL) so forecast triggers an alert..." -ForegroundColor Cyan
+Write-Host "4. Creating low threshold (0.3 kW CRITICAL) so forecast triggers an alert..." -ForegroundColor Cyan
 $tName = "Demo Peak $(Get-Date -Format 'HHmmss')"
-$tBody = @{ buildingId = "$buildingId"; name = $tName; value = 0.5; unit = "kW"; level = "CRITICAL"; active = $true } | ConvertTo-Json
+$tBody = @{ buildingId = "$buildingId"; name = $tName; value = 0.3; unit = "kW"; level = "CRITICAL"; active = $true } | ConvertTo-Json
 $threshold = Invoke-RestMethod -Method Post -Uri "$Gateway/api/thresholds" -Headers $headers -ContentType "application/json" -Body $tBody
 Write-Host "   Created threshold #$($threshold.id)"
 
@@ -49,7 +49,8 @@ Start-Sleep -Seconds 2
 Write-Host "6. Checking OPEN alerts and acknowledging..." -ForegroundColor Cyan
 $alertsPage = Invoke-RestMethod -Method Get -Uri "$Gateway/api/alerts?buildingId=$buildingId&status=OPEN&size=5" -Headers $headers
 if ($alertsPage.content.Count -gt 0) {
-  $alert = $alertsPage.content[0]
+  $alert = $alertsPage.content | Where-Object { $_.thresholdId -eq $threshold.id } | Select-Object -First 1
+  if (-not $alert) { $alert = $alertsPage.content[0] }
   Write-Host "   Alert #$($alert.id) raised ($($alert.level)): predicted $($alert.predictedValue) > $($alert.thresholdValue)"
   $acked = Invoke-RestMethod -Method Patch -Uri "$Gateway/api/alerts/$($alert.id)/ack" -Headers $headers
   Write-Host "   Acknowledged alert #$($acked.id): status=$($acked.status), ackBy=$($acked.ackBy)" -ForegroundColor Green

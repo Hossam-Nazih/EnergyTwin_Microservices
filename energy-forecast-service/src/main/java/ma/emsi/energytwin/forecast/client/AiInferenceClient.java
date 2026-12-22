@@ -41,6 +41,10 @@ public class AiInferenceClient {
     public AiResponse predict(AiRequest req) {
         return rest.post().uri("/predict").body(req).retrieve()
                 .onStatus(s -> s.is4xxClientError(), (rq, rs) -> {
+                    if (rs.getStatusCode().value() == 404) {  // the AI only has models for the buildings it was trained on
+                        throw new ClientRejectedException(422, "No trained model for building " + req.buildingId()
+                                + ": a new building needs its own training first (see 'Known limits' in the README)");
+                    }
                     throw new ClientRejectedException(rs.getStatusCode().value(), "ai-inference refused the request (" + rs.getStatusCode().value() + ")");
                 })
                 .body(AiResponse.class);

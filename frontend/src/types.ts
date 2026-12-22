@@ -11,7 +11,7 @@ export interface UserDto {
 
 export interface TokenResponse {
   accessToken: string;
-  refreshToken: string;
+  refreshToken?: string | null;
   tokenType: string;
   expiresIn: number;
 }

@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { api, clearTokens, getAccessToken, setTokens } from '../api/client';
+import { api, clearTokens, getAccessToken, logoutOnServer, refreshAccessToken, setTokens } from '../api/client';
 import type { UserDto } from '../types';
 
 interface AuthContextValue {
@@ -17,7 +17,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const loadMe = useCallback(async () => {
-    if (!getAccessToken()) {
+    // after a page reload there is no access token in memory: ask for a new one with the HttpOnly cookie
+    if (!getAccessToken() && !(await refreshAccessToken())) {
       setUser(null);
       setLoading(false);
       return;
@@ -50,7 +51,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [login]);
 
   const logout = useCallback(() => {
-    clearTokens();
+    void logoutOnServer(); // cancels the refresh token on the server
     setUser(null);
   }, []);
 

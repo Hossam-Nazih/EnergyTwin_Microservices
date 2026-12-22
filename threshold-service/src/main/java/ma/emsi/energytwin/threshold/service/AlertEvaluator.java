@@ -40,10 +40,23 @@ public class AlertEvaluator {
             return List.of();
         }
         return thresholds.stream()
+                .filter(t -> sameUnit(event, t))
                 .filter(t -> event.predictedValue() > t.getValue())
                 .map(t -> createAlertIfAbsent(event, t))
                 .filter(java.util.Objects::nonNull)
                 .toList();
+    }
+
+    /** A limit in kW must never be compared with a prediction in Wh: a limit with another unit is ignored. */
+    private static boolean sameUnit(ForecastCreated event, Threshold t) {
+        String a = event.unit() == null ? "" : event.unit().trim();
+        String b = t.getUnit() == null ? "" : t.getUnit().trim();
+        if (a.isEmpty() || b.isEmpty() || a.equalsIgnoreCase(b)) {
+            return true;
+        }
+        log.warn("Threshold {} ignored: its unit is {} but the forecast of building {} is in {}",
+                t.getId(), b, event.buildingId(), a);
+        return false;
     }
 
     private AlertDto createAlertIfAbsent(ForecastCreated event, Threshold threshold) {
@@ -72,7 +85,10 @@ public class AlertEvaluator {
 
         AlertDto dto = AlertService.toDto(saved);
         messaging.convertAndSend("/topic/alerts", dto);
-        messaging.convertAndSend("/topic/alerts/" + event.buildingId(), dto);
+        messaging.convertAndSend("/topic/alerts/" + event.buildingId(), dto);  // admins
+        if (saved.getOwnerId() != null) {
+            messaging.convertAndSendToUser(saved.getOwnerId(), "/queue/alerts", dto);  // the owner of the threshold
+        }
         return dto;
     }
 }

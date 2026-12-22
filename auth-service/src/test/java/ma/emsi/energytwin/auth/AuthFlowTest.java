@@ -73,6 +73,20 @@ class AuthFlowTest {
         mvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON).content(body("refreshToken", refresh)))
                 .andExpect(status().isUnauthorized());
 
+        // the browser flow: login sets an HttpOnly cookie, refresh works from the cookie without a body token,
+        // and logout cancels the refresh token on the server
+        var loginRes = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(body("username", "alice", "password", "s3cret-pass")))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        String setCookie = loginRes.getHeader("Set-Cookie");
+        org.junit.jupiter.api.Assertions.assertTrue(setCookie.contains("HttpOnly") && setCookie.contains("SameSite=Strict"), setCookie);
+        jakarta.servlet.http.Cookie cookie = loginRes.getCookie("energytwin_refresh");
+        var refreshed = mvc.perform(post("/api/auth/refresh").cookie(cookie))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.refreshToken").doesNotExist()).andReturn().getResponse();
+        jakarta.servlet.http.Cookie newCookie = refreshed.getCookie("energytwin_refresh");
+        mvc.perform(post("/api/auth/logout").cookie(newCookie)).andExpect(status().isNoContent());
+        mvc.perform(post("/api/auth/refresh").cookie(newCookie)).andExpect(status().isUnauthorized());
+
         // bootstrap admin can list users and promote alice
         String admin = login("admin", "test-admin-password").get("accessToken").asText();
         String page = mvc.perform(get("/api/users").header("Authorization", "Bearer " + admin))

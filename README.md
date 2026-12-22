@@ -85,7 +85,29 @@ checks the Compose file, then runs the SonarQube analysis and quality gate. Setu
 * **Docker Compose**: `docker compose up --build` starts Postgres, RabbitMQ, Zipkin (`9411`), Prometheus (`9090`), Grafana (`3001`, pre-provisioned `EnergyTwin Smart Overview` dashboard), all 7 Java services, and `frontend` (`3000`).
 * **REST & Load tests**: `requests.http`, `tests/EnergyTwin.postman_collection.json`, `node tests/load-test.mjs` (or `k6 run tests/k6-load-test.js`), and `scripts/demo.ps1`.
 
+## Security and known limits
+
+Done:
+* **Refresh token** is an `HttpOnly`, `SameSite=Strict` cookie (a script in the page cannot read it); the access token lives only in the browser's memory, nothing is kept in `localStorage`. Set `energytwin.cookie.secure=true` when the site runs on HTTPS.
+* **Logout** (`POST /api/auth/logout`) cancels the refresh token on the server.
+* **Live alerts** read a fresh token before every (re)connection, so the line reconnects by itself after 15 minutes.
+* **Reading** limits and alerts is limited to their owner (an ADMIN sees all); live alerts follow the same rule (`/user/queue/alerts`; `/topic/alerts` is for admins).
+* **Units**: a limit whose unit differs from the forecast's unit (kW against Wh) is ignored and logged, it never raises an alert.
+* A building without a trained model gets a clear `422` ("needs its own training"), not a bare 404.
+
+Not done (choices for this project, and what the next step would be):
+* **Models are trained for houses A and B only.** A new building needs its own training: the next step is a training pipeline (the Kaggle notebook is the starting point).
+* **No automatic retraining.** The real errors are already stored (Models page), so a retraining job could start when they grow.
+* **The request counter of the gateway is in memory.** With several gateways, Redis would share it.
+* **Config Server reads a folder (`config-repo/`), not Git.** Simpler here; Git would add the history of changes.
+* **SonarQube**: the pipeline contains the analysis and quality-gate stage, but it has to be run on your machine (it needs the token, see `ci/README.md`).
+
 ## Team
 
-Group G2, EMSI: Hossam Nazih (foundation, auth, meter, forecast services and AI integration), Mouad Agdouz
-(threshold service, dashboard, monitoring), Zahira Bennaqt.
+Group G2, EMSI. The work is divided into three equal parts of three components each.
+
+| Member | Components |
+|---|---|
+| Hossam Nazih | API gateway, Eureka and config server; `auth-service`; `meter-service` |
+| Mouad Agdouz | `threshold-service`; React dashboard; monitoring (Prometheus, Grafana, Zipkin) |
+| Zahira Bennaqt | `energy-forecast-service`; AI inference service and models; tests and CI (Jenkins, SonarQube) |

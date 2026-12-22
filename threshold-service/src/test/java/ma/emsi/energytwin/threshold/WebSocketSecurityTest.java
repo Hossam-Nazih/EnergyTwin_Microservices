@@ -37,9 +37,20 @@ class WebSocketSecurityTest {
                 new StompSessionHandlerAdapter() {}).get(5, TimeUnit.SECONDS);
     }
 
-    private static String token() {
+    private static String token(String role) {
+        return token(UUID.randomUUID().toString(), role);
+    }
+
+    private static String token(String id, String role) {
         return new JwtTokenUtil("dev-only-secret-change-me-dev-only-secret-change-me")
-                .createAccessToken(UUID.randomUUID().toString(), "u", List.of("USER"), 600);
+                .createAccessToken(id, "u", List.of(role), 600);
+    }
+
+    private static StompFrameHandler into(BlockingQueue<String> q) {
+        return new StompFrameHandler() {
+            @Override public Type getPayloadType(StompHeaders headers) { return String.class; }
+            @Override public void handleFrame(StompHeaders headers, Object payload) { q.add((String) payload); }
+        };
     }
 
     @Test
@@ -48,16 +59,36 @@ class WebSocketSecurityTest {
     }
 
     @Test
+    void aSimpleUserCannotListenToEveryAlertButGetsItsOwn() throws Exception {
+        String me = UUID.randomUUID().toString();
+        StompSession user = connect(token(me, "USER"));
+        BlockingQueue<String> own = new LinkedBlockingQueue<>();
+        BlockingQueue<String> all = new LinkedBlockingQueue<>();
+        user.subscribe("/user/queue/alerts", into(own));
+        user.subscribe("/topic/alerts", into(all));   // refused: the server closes the session
+        Thread.sleep(500);
+        assertFalse(user.isConnected(), "a USER subscribed to every alert");
+
+        StompSession user2 = connect(token(me, "USER"));
+        user2.subscribe("/user/queue/alerts", into(own));
+        Thread.sleep(500);
+        server.convertAndSendToUser(me, "/queue/alerts", "MINE");
+        server.convertAndSendToUser(UUID.randomUUID().toString(), "/queue/alerts", "NOT-MINE");
+        assertEquals("MINE", own.poll(5, TimeUnit.SECONDS));
+        assertNull(own.poll(1, TimeUnit.SECONDS));
+    }
+
+    @Test
     void clientsCannotPublishButReceiveServerAlerts() throws Exception {
         BlockingQueue<String> received = new LinkedBlockingQueue<>();
-        StompSession listener = connect(token());
+        StompSession listener = connect(token("ADMIN"));
         listener.subscribe("/topic/alerts", new StompFrameHandler() {
             @Override public Type getPayloadType(StompHeaders headers) { return String.class; }
             @Override public void handleFrame(StompHeaders headers, Object payload) { received.add((String) payload); }
         });
         Thread.sleep(500);
 
-        connect(token()).send("/topic/alerts", "FORGED");
+        connect(token("ADMIN")).send("/topic/alerts", "FORGED");
         assertNull(received.poll(1, TimeUnit.SECONDS), "a client message reached the subscribers");
 
         server.convertAndSend("/topic/alerts", "REAL");

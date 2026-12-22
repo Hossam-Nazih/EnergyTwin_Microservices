@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.UUID;
 
-public interface AlertRepository extends JpaRepository<Alert, Long> {
+public interface AlertRepository extends JpaRepository<Alert, Long>, org.springframework.data.jpa.repository.JpaSpecificationExecutor<Alert> {
 
     List<Alert> findTop100ByEventPendingTrueOrderByIdAsc();
 

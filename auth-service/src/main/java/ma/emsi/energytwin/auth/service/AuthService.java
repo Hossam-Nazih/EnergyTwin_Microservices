@@ -89,6 +89,15 @@ public class AuthService {
         return issueTokens(u);
     }
 
+    /** Logout: the refresh token is cancelled on the server, so a copy of it can no longer be used. */
+    @Transactional
+    public void logout(String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) {
+            return;
+        }
+        refreshTokens.findByTokenHash(sha256(refreshToken)).ifPresent(RefreshToken::revoke);
+    }
+
     @Transactional(readOnly = true)
     public UserDto me(UUID userId) {
         return users.findById(userId).map(this::toDto)

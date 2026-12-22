@@ -28,13 +28,18 @@ public class ThresholdController {
 
     @GetMapping
     public List<ThresholdDto> list(@RequestParam(required = false) String buildingId,
-                                   @RequestParam(required = false) Boolean active) {
-        return service.list(buildingId, active);
+                                   @RequestParam(required = false) Boolean active,
+                                   Authentication auth) {
+        return service.list(buildingId, active, auth.getName(), isAdmin(auth));
     }
 
     @GetMapping("/{id}")
-    public ThresholdDto get(@PathVariable Long id) {
-        return service.get(id);
+    public ThresholdDto get(@PathVariable Long id, Authentication auth) {
+        return service.get(id, auth.getName(), isAdmin(auth));
+    }
+
+    private static boolean isAdmin(Authentication auth) {
+        return auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
     }
 
     @PutMapping("/{id}")

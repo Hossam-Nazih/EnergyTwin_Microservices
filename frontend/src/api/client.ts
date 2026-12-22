@@ -18,9 +18,6 @@ import type {
 export const API_BASE_URL =
   (import.meta.env.VITE_API_BASE_URL as string | undefined) || 'http://localhost:8080';
 
-const ACCESS_KEY = 'energytwin.accessToken';
-const REFRESH_KEY = 'energytwin.refreshToken';
-
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -29,37 +26,57 @@ export class ApiError extends Error {
   }
 }
 
-export function getAccessToken(): string | null {
-  return localStorage.getItem(ACCESS_KEY);
-}
+// The short-lived access token lives only in memory. The long-lived refresh token is an HttpOnly
+// cookie set by the server: a script running in the page cannot read it (it is not in localStorage).
+let accessToken: string | null = null;
 
-export function getRefreshToken(): string | null {
-  return localStorage.getItem(REFRESH_KEY);
+export function getAccessToken(): string | null {
+  return accessToken;
 }
 
 export function setTokens(tokens: TokenResponse): void {
-  localStorage.setItem(ACCESS_KEY, tokens.accessToken);
-  localStorage.setItem(REFRESH_KEY, tokens.refreshToken);
+  accessToken = tokens.accessToken;
 }
 
 export function clearTokens(): void {
-  localStorage.removeItem(ACCESS_KEY);
-  localStorage.removeItem(REFRESH_KEY);
+  accessToken = null;
+}
+
+/** Tells the server to cancel the refresh token (and delete the cookie), then forgets the access token. */
+export async function logoutOnServer(): Promise<void> {
+  try {
+    await fetch(`${API_BASE_URL}/api/auth/logout`, { method: 'POST', credentials: 'include' });
+  } catch {
+    // offline: the local token is still dropped below
+  }
+  clearTokens();
+}
+
+function secondsLeft(token: string): number {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { exp: number };
+    return payload.exp - Date.now() / 1000;
+  } catch {
+    return 0;
+  }
+}
+
+/** A token that is valid for at least 30 more seconds (refreshes it first if needed). Used before each WebSocket connection. */
+export async function getFreshAccessToken(): Promise<string | null> {
+  const t = accessToken;
+  if (t && secondsLeft(t) > 30) return t;
+  return refreshAccessToken();
 }
 
 let refreshPromise: Promise<string | null> | null = null;
 
-async function refreshAccessToken(): Promise<string | null> {
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) return null;
-
+export async function refreshAccessToken(): Promise<string | null> {
   if (!refreshPromise) {
     refreshPromise = (async () => {
       try {
         const res = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refreshToken }),
+          credentials: 'include', // sends the HttpOnly cookie
         });
         if (!res.ok) {
           clearTokens();
@@ -102,13 +119,13 @@ async function request<T>(
     headers.set('Content-Type', 'application/json');
   }
 
-  const res = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
+  const res = await fetch(`${API_BASE_URL}${path}`, { ...options, headers, credentials: 'include' });
 
   if (res.status === 401 && retryOn401 && !path.startsWith('/api/auth/')) {
     const nextToken = await refreshAccessToken();
     if (nextToken) {
       headers.set('Authorization', `Bearer ${nextToken}`);
-      const retried = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
+      const retried = await fetch(`${API_BASE_URL}${path}`, { ...options, headers, credentials: 'include' });
       if (retried.ok) {
         if (retried.status === 204) return undefined as T;
         return (await retried.json()) as T;

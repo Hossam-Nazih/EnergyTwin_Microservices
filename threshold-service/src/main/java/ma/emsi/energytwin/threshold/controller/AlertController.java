@@ -21,8 +21,10 @@ public class AlertController {
     public Page<AlertDto> list(@RequestParam(required = false) String buildingId,
                                @RequestParam(required = false) AlertStatus status,
                                @RequestParam(defaultValue = "0") int page,
-                               @RequestParam(defaultValue = "50") int size) {
-        return service.list(buildingId, status, page, size);
+                               @RequestParam(defaultValue = "50") int size,
+                               Authentication auth) {
+        boolean admin = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        return service.list(buildingId, status, page, size, auth.getName(), admin);
     }
 
     @PatchMapping("/{id}/ack")

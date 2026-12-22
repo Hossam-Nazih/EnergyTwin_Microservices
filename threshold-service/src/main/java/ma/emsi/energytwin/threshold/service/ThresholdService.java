@@ -32,7 +32,8 @@ public class ThresholdService {
         return toDto(saved);
     }
 
-    public List<ThresholdDto> list(String buildingId, Boolean active) {
+    /** A user sees only their own limits; an administrator sees all of them. */
+    public List<ThresholdDto> list(String buildingId, Boolean active, String userId, boolean admin) {
         List<Threshold> items;
         boolean hasBuilding = buildingId != null && !buildingId.isBlank();
         if (hasBuilding && active != null) {
@@ -44,11 +45,11 @@ public class ThresholdService {
         } else {
             items = repo.findAllByOrderByCreatedAtDesc();
         }
-        return items.stream().map(ThresholdService::toDto).toList();
+        return items.stream().filter(t -> admin || t.getCreatedBy().equals(userId)).map(ThresholdService::toDto).toList();
     }
 
-    public ThresholdDto get(Long id) {
-        return repo.findById(id).map(ThresholdService::toDto)
+    public ThresholdDto get(Long id, String userId, boolean admin) {
+        return repo.findById(id).filter(t -> admin || t.getCreatedBy().equals(userId)).map(ThresholdService::toDto)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Threshold not found"));
     }
 

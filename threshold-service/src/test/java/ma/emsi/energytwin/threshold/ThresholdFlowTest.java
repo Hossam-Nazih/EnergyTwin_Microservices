@@ -143,6 +143,20 @@ class ThresholdFlowTest {
                 .andExpect(jsonPath("$.content.length()").value(1))
                 .andExpect(jsonPath("$.content[0].status").value("OPEN"));
 
+        // Reading is limited to the owner too: user B sees no limit and no alert of user A, an ADMIN sees them
+        mvc.perform(get("/api/alerts").header("Authorization", tokenB))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content.length()").value(0));
+        mvc.perform(get("/api/thresholds").header("Authorization", tokenB))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/thresholds/" + thresholdId).header("Authorization", tokenB)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/alerts").header("Authorization", token(userB, "ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content.length()").value(1));
+        verify(messaging, times(1)).convertAndSendToUser(eq(userA), eq("/queue/alerts"), any(AlertDto.class));
+
+        // A limit in kW is never compared with a forecast in Wh
+        assertEquals(0, evaluator.evaluate(new ForecastCreated(UUID.randomUUID(), UUID.randomUUID(), "1",
+                LocalDateTime.of(2024, 3, 1, 13, 30), 5000.0, "Wh", 4000.0, 6000.0, "xgboost-v1")).size());
+
         // Only the threshold's owner (or an ADMIN) may acknowledge: 403, then 200, then 409
         mvc.perform(patch("/api/alerts/" + alertId + "/ack").header("Authorization", tokenB))
                 .andExpect(status().isForbidden());

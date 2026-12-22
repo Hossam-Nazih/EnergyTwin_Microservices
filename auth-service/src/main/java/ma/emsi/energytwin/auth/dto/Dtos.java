@@ -19,7 +19,8 @@ public final class Dtos {
 
     public record LoginRequest(@NotBlank String username, @NotBlank String password) {}
 
-    public record RefreshRequest(@NotBlank String refreshToken) {}
+    /** The refresh token normally comes from the HttpOnly cookie; the body is for non-browser clients. */
+    public record RefreshRequest(String refreshToken) {}
 
     public record RolesRequest(@NotEmpty Set<String> roles) {}
 

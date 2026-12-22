@@ -6,6 +6,8 @@ import ma.emsi.energytwin.threshold.entity.AlertStatus;
 import ma.emsi.energytwin.threshold.repository.AlertRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,20 +22,22 @@ public class AlertService {
         this.repo = repo;
     }
 
-    public Page<AlertDto> list(String buildingId, AlertStatus status, int page, int size) {
-        PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 200));
-        boolean hasBuilding = buildingId != null && !buildingId.isBlank();
-        Page<Alert> alerts;
-        if (hasBuilding && status != null) {
-            alerts = repo.findByBuildingIdAndStatusOrderByRaisedAtDesc(buildingId.trim(), status, pageable);
-        } else if (hasBuilding) {
-            alerts = repo.findByBuildingIdOrderByRaisedAtDesc(buildingId.trim(), pageable);
-        } else if (status != null) {
-            alerts = repo.findByStatusOrderByRaisedAtDesc(status, pageable);
-        } else {
-            alerts = repo.findAllByOrderByRaisedAtDesc(pageable);
+    /** A user sees only the alerts of their own thresholds; an administrator sees all of them. */
+    public Page<AlertDto> list(String buildingId, AlertStatus status, int page, int size, String userId, boolean admin) {
+        PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 200),
+                Sort.by(Sort.Direction.DESC, "raisedAt"));
+        Specification<Alert> spec = (root, query, cb) -> cb.conjunction();
+        if (!admin) {
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("ownerId"), userId));
         }
-        return alerts.map(AlertService::toDto);
+        if (buildingId != null && !buildingId.isBlank()) {
+            String b = buildingId.trim();
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("buildingId"), b));
+        }
+        if (status != null) {
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("status"), status));
+        }
+        return repo.findAll(spec, pageable).map(AlertService::toDto);
     }
 
     @Transactional

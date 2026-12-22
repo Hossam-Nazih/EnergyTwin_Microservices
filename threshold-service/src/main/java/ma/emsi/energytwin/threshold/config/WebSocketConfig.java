@@ -26,7 +26,8 @@ import java.util.regex.Pattern;
 @EnableWebSocketMessageBroker
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
-    private static final Pattern ALERT_TOPIC = Pattern.compile("/topic/alerts(/[A-Za-z0-9_-]+)?");
+    private static final Pattern ALERT_TOPIC = Pattern.compile("/topic/alerts(/[A-Za-z0-9_-]+)?");   // every alert: administrators only
+    private static final String USER_QUEUE = "/user/queue/alerts";                                     // the alerts of my own thresholds
 
     private final JwtTokenUtil jwt;
 
@@ -40,7 +41,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
-        registry.enableSimpleBroker("/topic");   // server -> client only, see the inbound checks below
+        registry.enableSimpleBroker("/topic", "/queue");   // server -> client only, see the inbound checks below
     }
 
     @Override
@@ -64,7 +65,13 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                 }
                 if (StompCommand.SUBSCRIBE.equals(command)) {
                     String destination = accessor.getDestination();
-                    if (accessor.getUser() == null || destination == null || !ALERT_TOPIC.matcher(destination).matches()) {
+                    if (accessor.getUser() == null || destination == null) {
+                        throw new AccessDeniedException("Subscription refused");
+                    }
+                    boolean admin = accessor.getUser() instanceof org.springframework.security.core.Authentication a
+                            && a.getAuthorities().stream().anyMatch(x -> x.getAuthority().equals("ROLE_ADMIN"));
+                    boolean ok = USER_QUEUE.equals(destination) || (admin && ALERT_TOPIC.matcher(destination).matches());
+                    if (!ok) {
                         throw new AccessDeniedException("Subscription refused");
                     }
                 }
