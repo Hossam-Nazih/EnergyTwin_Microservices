@@ -1,5 +1,5 @@
 // CI for EnergyTwin: Java services, React dashboard, Python AI service, compose file, SonarQube quality gate.
-// Local setup (ci/docker-compose.yml) reads the sources mounted at /src; a normal SCM job uses checkout.
+// The local setup (ci/jenkins/job.groovy) makes an SCM job on the GitHub repository; /src is only a fallback.
 pipeline {
     agent any
     options {
@@ -14,11 +14,14 @@ pipeline {
         stage('Sources') {
             steps {
                 script {
-                    if (fileExists('/src/pom.xml')) {
+                    try {
+                        // normal case: the job reads the GitHub repository, so builds show their commits
+                        checkout scm
+                    } catch (err) {
+                        // job defined inline: use the project folder mounted at /src
+                        if (!fileExists('/src/pom.xml')) { throw err }
                         deleteDir()
                         sh 'cd /src && tar --exclude=./.git --exclude=target --exclude=node_modules --exclude=.env -cf - . | tar -C "$WORKSPACE" -xf -'
-                    } else {
-                        checkout scm
                     }
                 }
             }
