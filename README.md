@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/logo.svg" alt="EnergyTwin Smart logo" width="520"></p>
 
-# EnergyTwin Smart: Energy Forecasting and Live Alert Platform ⚡
+# EnergyTwin Smart: Energy Forecasting and Live Alert Platform
 
 This platform predicts the next energy consumption value of a building with deep learning models and raises a live
 alert when the prediction goes over a limit set by the user. It is made of Java microservices (Spring Boot), a Python
@@ -30,7 +30,7 @@ service for the models, RabbitMQ for events and one PostgreSQL database per busi
 to the API gateway, through REST and a WebSocket. Services find each other with Eureka and read their settings from the
 config server.
 
-## Docker Configuration 🐳
+## Docker Configuration 
 
 The project uses Docker to containerize the backend, the AI service and the frontend.
 
@@ -226,7 +226,7 @@ Copy `.env.example` to `.env` and set your own values. The `.env` file is never 
 2. **Security:** keep secrets out of Dockerfiles, serve the site with HTTPS and set `energytwin.cookie.secure=true`,
    and do not publish the database or the message broker.
 
-## Features 🌟
+## Features 
 
 - **Forecasting** with six deep learning models: TFT (default), WaveNet, BiLSTM and BiGRU with attention, GRU, LSTM.
 - **90% interval** for every forecast.
@@ -256,7 +256,7 @@ Copy `.env.example` to `.env` and set your own values. The `.env` file is never 
 - Python 3.12, FastAPI, PyTorch 2.9.1
 - Maven, Jenkins, SonarQube
 
-## Backend Project Structure 📂
+## Backend Project Structure 
 
 1. **`common`**: shared events, error format and JWT code.
 2. **`config-server`**: serves the settings of `config-repo/`.
@@ -303,7 +303,7 @@ Main dependencies of `energy-forecast-service/pom.xml`:
 </dependency>
 ```
 
-## Getting Started 🚀
+## Getting Started 
 
 ### Prerequisites
 
@@ -365,7 +365,7 @@ The `Jenkinsfile` builds and tests the project, then runs the SonarQube analysis
 [`ci/`](ci/README.md). The code is also analysed on
 [SonarCloud](https://sonarcloud.io/dashboard?id=Hossam-Nazih_EnergyTwin_Microservices).
 
-## Screenshots 🖼️
+## Screenshots 
 
 | Login | CSV import | Thresholds |
 |---|---|---|
@@ -379,18 +379,18 @@ The `Jenkinsfile` builds and tests the project, then runs the SonarQube analysis
 
 The video is not recorded yet.
 
-## Contributors 👥
+## Contributors 
 
 - Hossam Nazih: API gateway, Eureka, config server, `auth-service`, `meter-service`
 - Mouad Agdouz: `threshold-service`, React dashboard, monitoring
 - Zahira Bennaqt: `energy-forecast-service`, AI service and models, tests and CI
 
-## Contact 📧
+## Contact 
 
 For any question, open an issue on this repository or contact
 [Hossam Nazih](https://github.com/Hossam-Nazih).
 
-## Contributing 🤝
+## Contributing 
 
 We welcome contributions. Please follow these steps:
 
