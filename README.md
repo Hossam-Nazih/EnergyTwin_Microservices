@@ -4,7 +4,7 @@
 
 This platform predicts the next energy consumption value of a building with deep learning models and raises a live
 alert when the prediction goes over a limit set by the user. It is made of Java microservices (Spring Boot), a Python
-AI service and a React dashboard. EMSI, 5IIR, group G2.
+AI service and a React dashboard. EMSI, 5IIR, group G1.
 
 ## Table of Contents
 
