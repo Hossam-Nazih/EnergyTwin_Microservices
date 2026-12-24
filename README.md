@@ -1,43 +1,44 @@
 <p align="center"><img src="assets/logo.svg" alt="EnergyTwin Smart logo" width="520"></p>
 
-# EnergyTwin Smart: Energy Forecasting and Live Alert Platform
+# EnergyTwin Smart
 
-This platform predicts the next energy consumption value of a building with deep learning models and raises a live
-alert when the prediction goes over a limit set by the user. It is made of Java microservices (Spring Boot), a Python
-AI service and a React dashboard. EMSI, 5IIR, group G1.
+EnergyTwin Smart tries to guess how much energy a building is going to use next. You pick a limit, and when the guess
+goes above it, you get an alert on the dashboard. We wrote the backend as Spring Boot microservices, put the models in
+a small Python service and built the dashboard with React.
 
-## Table of Contents
+It's our project for 5IIR at EMSI (group G1).
 
-- [Software Architecture](#software-architecture-️)
-- [Docker Configuration](#docker-configuration-)
-- [Features](#features-)
-- [Technical Stack](#technical-stack-)
-- [Backend Project Structure](#backend-project-structure-)
-- [Getting Started](#getting-started-)
-- [Screenshots](#screenshots-️)
-- [Video Demonstration](#video-demonstration-)
-- [Contributors](#contributors-)
-- [Contact](#contact-)
-- [Contributing](#contributing-)
-- [Acknowledgments](#acknowledgments-)
+## Table of contents
 
-## Software Architecture 🏗️
+- [Software architecture](#software-architecture)
+- [Docker configuration](#docker-configuration)
+- [Features](#features)
+- [Technical stack](#technical-stack)
+- [Backend project structure](#backend-project-structure)
+- [Getting started](#getting-started)
+- [Screenshots](#screenshots)
+- [Video demonstration](#video-demonstration)
+- [Contributors](#contributors)
+- [Contact](#contact)
+- [Contributing](#contributing)
+- [Acknowledgments](#acknowledgments)
+
+## Software architecture
 
 ![EnergyTwin Architecture](assets/architecture.png)
 
-The application uses React for the web dashboard, Spring Boot microservices for the backend, a FastAPI and PyTorch
-service for the models, RabbitMQ for events and one PostgreSQL database per business service. The dashboard talks only
-to the API gateway, through REST and a WebSocket. Services find each other with Eureka and read their settings from the
-config server.
+The dashboard only ever talks to the API gateway, with normal REST calls and a WebSocket for the alerts. The gateway
+sends each request to the right service. Eureka lets the services find each other, and the config server gives them
+their settings. When one service has news for another, it goes through RabbitMQ. Each business service keeps its data
+in its own PostgreSQL database.
 
-## Docker Configuration 
+## Docker configuration
 
-The project uses Docker to containerize the backend, the AI service and the frontend.
+We use Docker for everything, so you don't need to install PostgreSQL or RabbitMQ on your machine.
 
-### Backend Docker Configuration
+### Backend Docker configuration
 
-The backend setup includes PostgreSQL, RabbitMQ, the Spring Boot services and the AI service. Main parts of
-`docker-compose.yml`:
+This is the important part of `docker-compose.yml`:
 
 ```yaml
 x-java: &java-env
@@ -134,7 +135,7 @@ USER app
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
 ```
 
-#### AI Service Dockerfile
+#### AI service Dockerfile
 
 ```dockerfile
 # build context = repository root (app.py loads ../models)
@@ -152,9 +153,9 @@ EXPOSE 8000
 CMD ["python", "-m", "uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
 ```
 
-### Frontend Docker Configuration
+### Frontend Docker configuration
 
-The React frontend uses a multi-stage build to create a small production image served by Nginx.
+This one works in two steps: it builds the React app, then Nginx serves the result.
 
 #### Frontend Dockerfile
 
@@ -175,17 +176,17 @@ EXPOSE 3000
 CMD ["nginx", "-g", "daemon off;"]
 ```
 
-### Running the Docker Containers
+### Running the Docker containers
 
-1. **Build the Java services** (from the repository root):
+1. Build the Java services (from the repository root):
    ```bash
    mvn -DskipTests package
    ```
-2. **Start everything:**
+2. Start everything:
    ```bash
    docker compose up -d --build
    ```
-3. **Access points:**
+3. Open these pages:
 
    | Service | Address |
    |---|---|
@@ -198,19 +199,19 @@ CMD ["nginx", "-g", "daemon off;"]
    | RabbitMQ console | http://localhost:15672 |
    | PostgreSQL | localhost:5432 |
 
-4. **Monitor the containers:**
+4. Monitor the containers:
    ```bash
    docker compose ps
    docker compose logs -f
    ```
-5. **Stop the containers:**
+5. Stop the containers:
    ```bash
    docker compose down
    ```
 
-### Environment Variables
+### Environment variables
 
-Copy `.env.example` to `.env` and set your own values. The `.env` file is never committed.
+Copy `.env.example` to `.env` and fill in your own values. Git ignores `.env`, so it stays on your machine.
 
 | Variable | Use |
 |---|---|
@@ -220,58 +221,55 @@ Copy `.env.example` to `.env` and set your own values. The `.env` file is never 
 | `GRAFANA_PASSWORD` | Grafana password (the default is `admin`, change it) |
 | `VITE_API_BASE_URL` | gateway address used by the frontend |
 
-### Production Considerations
+### Before putting it online
 
-1. **Frontend:** set `VITE_API_BASE_URL` to the public gateway address and add caching headers in `nginx.conf`.
-2. **Security:** keep secrets out of Dockerfiles, serve the site with HTTPS and set `energytwin.cookie.secure=true`,
-   and do not publish the database or the message broker.
+If you host it somewhere, change `VITE_API_BASE_URL` to your gateway's public address, turn on HTTPS and set
+`energytwin.cookie.secure=true`. Keep the database and RabbitMQ ports closed to the outside, and don't write passwords
+in the Dockerfiles.
 
-## Features 
+## Features
 
-- **Forecasting** with six deep learning models: TFT (default), WaveNet, BiLSTM and BiGRU with attention, GRU, LSTM.
-- **90% interval** for every forecast.
-- **Model comparison** and accuracy of past forecasts.
-- **CSV import** of measurements, with missing values filled from past values only.
-- **Thresholds and live alerts** by WebSocket.
-- **Authentication and roles** with JWT and an `HttpOnly` refresh cookie.
-- **No lost events**: services keep events in their database and retry if RabbitMQ is down.
-- **Monitoring** with Prometheus, Grafana and Zipkin.
+What you can do with it:
 
-## Technical Stack 🛠
+- Upload your measurements as a CSV file. If some values are missing, we fill them using only what came before.
+- Ask for a forecast. TFT is used by default, and you can also pick WaveNet, BiLSTM or BiGRU with attention, GRU or
+  LSTM. You get a value and a 90% range around it.
+- Run two models side by side, and later see how close the forecasts were.
+- Set your own limits and get alerts as they happen.
+- Sign in as a normal user or as an admin.
 
-### Frontend (Web)
+Behind the scenes, events that can't be sent (RabbitMQ is down, for example) wait in the database until it comes back.
+Prometheus, Grafana and Zipkin let you see what the services are doing.
 
-- React 18 and TypeScript
-- Vite
-- Recharts
-- STOMP.js for the WebSocket
-- Nginx
+## Technical stack
 
-### Backend
+On the web side we use React 18 with TypeScript, Vite, Recharts for the charts and STOMP.js for the WebSocket. Nginx
+serves the built app.
+
+On the backend:
 
 - Java 21, Spring Boot 3.3.5, Spring Cloud 2023.0.3
 - Spring Cloud Gateway, Eureka, Config Server
 - Spring Security, Spring Data JPA, Flyway, Resilience4j
-- PostgreSQL 16, RabbitMQ 3
-- Python 3.12, FastAPI, PyTorch 2.9.1
-- Maven, Jenkins, SonarQube
+- PostgreSQL 16 and RabbitMQ 3
+- Python 3.12, FastAPI and PyTorch 2.9.1 for the models
+- Maven, Jenkins and SonarQube
 
-## Backend Project Structure 
+## Backend project structure
 
-1. **`common`**: shared events, error format and JWT code.
-2. **`config-server`**: serves the settings of `config-repo/`.
-3. **`discovery-server`**: Eureka registry.
-4. **`api-gateway`**: single entry point with JWT check, CORS, request id and rate limit.
-5. **`auth-service`**: users, roles and tokens.
-6. **`meter-service`**: buildings, CSV import and measurements.
-7. **`energy-forecast-service`**: calls the AI service and archives forecasts.
-8. **`threshold-service`**: limits, alerts and WebSocket.
-9. **`inference_service`**: Python AI service; the trained models are in `models/`.
+1. `common`: code the services share (events, errors, JWT)
+2. `config-server`: hands out the settings from `config-repo/`
+3. `discovery-server`: the Eureka registry
+4. `api-gateway`: the front door; checks the token and limits how many requests you can send
+5. `auth-service`: accounts, roles and tokens
+6. `meter-service`: buildings, CSV import and measurements
+7. `energy-forecast-service`: asks the Python service for forecasts and saves them
+8. `threshold-service`: limits and alerts
+9. `inference_service`: the Python service (the trained models are in `models/`)
 
-A business service is organised in packages such as `controller`, `service`, `repository`, `entity`, `dto`,
-`events` and `config`.
+Inside each business service you'll see packages like `controller`, `service`, `repository` and `entity`.
 
-### Additional Directories
+### Additional directories
 
 - `frontend/`: React dashboard
 - `monitoring/`: Prometheus and Grafana settings
@@ -279,13 +277,13 @@ A business service is organised in packages such as `controller`, `service`, `re
 - `tests/`: Postman collection and load tests
 - `sample-data/`: data to try the import
 
-### Configuration Files
+### Configuration files
 
 `docker-compose.yml`, `docker/Dockerfile`, `pom.xml`, `Jenkinsfile`, `.env.example`, `.gitignore`
 
 ### Dependencies
 
-Main dependencies of `energy-forecast-service/pom.xml`:
+Some of the dependencies in `energy-forecast-service/pom.xml`:
 
 ```xml
 <dependency>
@@ -303,7 +301,7 @@ Main dependencies of `energy-forecast-service/pom.xml`:
 </dependency>
 ```
 
-## Getting Started 
+## Getting started
 
 ### Prerequisites
 
@@ -312,27 +310,27 @@ Main dependencies of `energy-forecast-service/pom.xml`:
 - JDK 21 and Maven (on Windows, `start.cmd` builds inside a container if Maven is missing)
 - Node.js and Python 3.12, only to develop the frontend or the AI service without Docker
 
-### Setup Steps
+### Setup steps
 
-#### Backend Setup
+#### Backend setup
 
-1. **Clone the repository:**
+1. Clone the repository:
    ```bash
    git clone https://github.com/Hossam-Nazih/EnergyTwin_Microservices.git
    cd EnergyTwin_Microservices
    ```
-2. **Windows: start the application.** The script creates `.env` with random passwords.
+2. On Windows, run the start script. It creates `.env` with random passwords.
    ```powershell
    .\start.cmd app
    ```
    Stop it with `.\stop.cmd`.
-3. **Other systems:**
+3. On other systems:
    ```bash
    cp .env.example .env        # then set your own values
    mvn -DskipTests package
    docker compose up --build
    ```
-4. **Without Docker** (H2 database, no broker):
+4. Without Docker (H2 database, no RabbitMQ):
    ```bash
    mvn install
    mvn -pl auth-service spring-boot:run -Dspring-boot.run.profiles=dev   # same for the other services
@@ -341,7 +339,7 @@ Main dependencies of `energy-forecast-service/pom.xml`:
    python -m uvicorn app:app --port 8000
    ```
 
-#### Web Setup
+#### Web setup
 
 ```bash
 cd frontend
@@ -357,15 +355,15 @@ Open http://localhost:3000.
 2. Import `sample-data/sample_B_14d.csv`.
 3. Create a threshold, then run a forecast.
 
-The models need at least one week of measurements (169 hourly values for house B, 1009 ten-minute values for house A).
+Note that the models need about a week of data first: 169 hourly values for house B, or 1009 ten-minute values
+for house A.
 
-### Continuous Integration
+### Continuous integration
 
-The `Jenkinsfile` builds and tests the project, then runs the SonarQube analysis and quality gate. Setup:
-[`ci/`](ci/README.md). The code is also analysed on
-[SonarCloud](https://sonarcloud.io/dashboard?id=Hossam-Nazih_EnergyTwin_Microservices).
+Jenkins builds and tests the project, then SonarQube checks the code. See [`ci/`](ci/README.md) for the setup. There
+is also a report on [SonarCloud](https://sonarcloud.io/dashboard?id=Hossam-Nazih_EnergyTwin_Microservices).
 
-## Screenshots 
+## Screenshots
 
 | Login | CSV import | Thresholds |
 |---|---|---|
@@ -375,32 +373,28 @@ The `Jenkinsfile` builds and tests the project, then runs the SonarQube analysis
 |---|---|---|
 | ![Alerts](assets/screenshots/d_alerts.png) | ![Dashboard](assets/screenshots/e_dashboard.png) | ![Models](assets/screenshots/f_models.png) |
 
-## Video Demonstration 🎥
+## Video demonstration
 
-The video is not recorded yet.
+Not recorded yet, we'll add it here.
 
-## Contributors 
+## Contributors
 
 - Hossam Nazih: API gateway, Eureka, config server, `auth-service`, `meter-service`
 - Mouad Agdouz: `threshold-service`, React dashboard, monitoring
 - Zahira Bennaqt: `energy-forecast-service`, AI service and models, tests and CI
 
-## Contact 
+## Contact
 
-For any question, open an issue on this repository or contact
+Questions? Open an issue or contact
 [Hossam Nazih](https://github.com/Hossam-Nazih).
 
-## Contributing 
+## Contributing
 
-We welcome contributions. Please follow these steps:
+Found a bug or have an idea? Fork the repo, make your change on a new branch and open a pull request.
 
-1. Fork the repository
-2. Create a feature branch
-3. Commit your changes
-4. Push to the branch
-5. Submit a pull request
+## Acknowledgments
 
-## Acknowledgments 🙏
+The models were trained on two public datasets from the UCI Machine Learning Repository:
 
-- *Appliances Energy Prediction* dataset, UCI Machine Learning Repository (house A)
-- *Individual Household Electric Power Consumption* dataset, UCI Machine Learning Repository (house B)
+- *Appliances Energy Prediction* (house A)
+- *Individual Household Electric Power Consumption* (house B)
