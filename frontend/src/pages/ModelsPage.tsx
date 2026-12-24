@@ -193,11 +193,11 @@ export function ModelsPage() {
           <div style={{ width: '100%', height: 260 }}>
             <ResponsiveContainer>
               <BarChart data={byModelData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#263449" />
-                <XAxis dataKey="model" tick={{ fill: '#94a3b8' }} />
-                <YAxis tick={{ fill: '#94a3b8' }} />
-                <Tooltip contentStyle={{ background: '#0f172a', border: '1px solid #263449', borderRadius: 8 }} />
-                <Bar dataKey="mae" fill="#10b981" name="MAE" radius={[6, 6, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e3e3e0" />
+                <XAxis dataKey="model" tick={{ fill: '#6c6c72' }} />
+                <YAxis tick={{ fill: '#6c6c72' }} />
+                <Tooltip contentStyle={{ background: '#ffffff', border: '1px solid #e3e3e0', borderRadius: 8 }} />
+                <Bar dataKey="mae" fill="#e87052" name="MAE" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

@@ -9,7 +9,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { AlertTriangle, CheckCircle2, Play, Plus } from 'lucide-react';
+import { BellRing, CheckCircle2, Gauge, Play, Plus, TrendingUp } from 'lucide-react';
 import { api, ApiError } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import type { AlertDto, BuildingDto, ObservationDto, PredictionDto } from '../types';
@@ -25,6 +25,7 @@ export function DashboardPage() {
   const [openAlerts, setOpenAlerts] = useState<AlertDto[]>([]);
 
   const [model, setModel] = useState('tft');
+  const [range, setRange] = useState(100);
   const [forecasting, setForecasting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -153,64 +154,62 @@ export function DashboardPage() {
   }, [observations, latestForecast]);
 
   const currentBuilding = buildings.find((b) => b.id === selectedId) ?? null;
+  const visibleData = chartData.slice(-(range + (latestForecast ? 1 : 0)));
+  const peak = visibleData.reduce<number | null>(
+    (max, p) => (p.actual != null && (max == null || p.actual > max) ? p.actual : max),
+    null,
+  );
+  const unit = currentBuilding?.unit ?? '';
 
   return (
     <>
-      <div className="card">
-        <div className="card-header" style={{ marginBottom: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
-            <h2 className="card-title" style={{ fontSize: '1.15rem' }}>Building Overview</h2>
-            <select
-              className="select"
-              style={{ width: 'auto', minWidth: '220px' }}
-              value={selectedId ?? ''}
-              onChange={(e) => setSelectedId(e.target.value ? Number(e.target.value) : null)}
-            >
-              {buildings.length === 0 && <option value="">No buildings yet</option>}
-              {buildings.map((b) => (
-                <option key={b.id} value={b.id}>
-                  #{b.id} — {b.code} ({b.name})
-                </option>
-              ))}
-            </select>
-            {isAdmin && (
-              <button className="btn btn-secondary btn-sm" onClick={() => setShowNewBuilding((v) => !v)}>
-                <Plus size={14} /> Add Building
-              </button>
-            )}
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <select
-              className="select"
-              style={{ width: 'auto' }}
-              value={model}
-              onChange={(e) => setModel(e.target.value)}
-            >
-              <option value="tft">TFT (Temporal Fusion Transformer)</option>
-              <option value="wavenet">WaveNet</option>
-              <option value="bilstm_attention">BiLSTM + Attention</option>
-              <option value="bigru_attention">BiGRU + Attention</option>
-              <option value="lstm">LSTM</option>
-              <option value="gru">GRU</option>
-            </select>
-            <button
-              className="btn btn-primary"
-              disabled={selectedId == null || forecasting}
-              onClick={handleRunForecast}
-            >
-              <Play size={15} /> {forecasting ? 'Forecasting...' : 'Run Forecast'}
-            </button>
-          </div>
+      <div className="page-head">
+        <div>
+          <h1>Energy forecast</h1>
+          <p className="muted">
+            {currentBuilding
+              ? `${currentBuilding.name}, one reading every ${currentBuilding.stepMinutes} min, in ${unit}`
+              : 'No building selected'}
+          </p>
         </div>
+        <div className="controls">
+          <select
+            className="select"
+            aria-label="Building"
+            value={selectedId ?? ''}
+            onChange={(e) => setSelectedId(e.target.value ? Number(e.target.value) : null)}
+          >
+            {buildings.length === 0 && <option value="">No buildings yet</option>}
+            {buildings.map((b) => (
+              <option key={b.id} value={b.id}>
+                #{b.id} {b.code} ({b.name})
+              </option>
+            ))}
+          </select>
+          {isAdmin && (
+            <button className="btn btn-secondary" onClick={() => setShowNewBuilding((v) => !v)}>
+              <Plus size={14} /> Add building
+            </button>
+          )}
+          <select className="select" aria-label="Model" value={model} onChange={(e) => setModel(e.target.value)}>
+            <option value="tft">TFT (Temporal Fusion Transformer)</option>
+            <option value="wavenet">WaveNet</option>
+            <option value="bilstm_attention">BiLSTM + Attention</option>
+            <option value="bigru_attention">BiGRU + Attention</option>
+            <option value="lstm">LSTM</option>
+            <option value="gru">GRU</option>
+          </select>
+          <button className="btn btn-primary" disabled={selectedId == null || forecasting} onClick={handleRunForecast}>
+            <Play size={15} /> {forecasting ? 'Forecasting...' : 'Run forecast'}
+          </button>
+        </div>
+      </div>
 
         {showNewBuilding && (
           <form
+            className="card"
             onSubmit={handleCreateBuilding}
             style={{
-              marginTop: '1rem',
-              paddingTop: '1rem',
-              borderTop: '1px solid var(--border)',
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
               gap: '0.75rem',
@@ -236,7 +235,6 @@ export function DashboardPage() {
             <button type="submit" className="btn btn-primary">Create</button>
           </form>
         )}
-      </div>
 
       {error && (
         <div className="alert-banner alert-error">
@@ -245,140 +243,98 @@ export function DashboardPage() {
         </div>
       )}
 
-      <div className="grid-4">
-        <div className="card">
-          <div className="muted">Loaded Observations</div>
-          <div className="stat-value">{observations.length}</div>
-        </div>
-        <div className="card">
-          <div className="muted">Latest Forecast</div>
+      <div className="grid-3">
+        <div className="card kpi">
+          <div className="kpi-head"><span className="kpi-icon"><TrendingUp size={18} /></span>Next forecast</div>
           <div className="stat-value">
             {latestForecast ? `${latestForecast.predictedValue.toFixed(3)} ${latestForecast.unit}` : '—'}
           </div>
-          <div className="muted" style={{ fontSize: '0.76rem' }}>
-            {latestForecast ? `${latestForecast.model} • ${latestForecast.predictionFor.replace('T', ' ')}` : 'Run a forecast'}
+          <div className="muted">
+            {latestForecast ? `${latestForecast.model} for ${latestForecast.predictionFor.replace('T', ' ')}` : 'Run a forecast'}
           </div>
         </div>
-        <div className="card">
-          <div className="muted">90% Confidence Interval</div>
-          <div className="stat-value" style={{ fontSize: '1.25rem' }}>
+        <div className="card kpi">
+          <div className="kpi-head"><span className="kpi-icon"><Gauge size={18} /></span>90% range</div>
+          <div className="stat-value">
             {latestForecast
-              ? `${latestForecast.intervalLow.toFixed(3)} – ${latestForecast.intervalHigh.toFixed(3)} ${latestForecast.unit}`
+              ? `${latestForecast.intervalLow.toFixed(3)} to ${latestForecast.intervalHigh.toFixed(3)}`
               : '—'}
           </div>
-          <div className="muted" style={{ fontSize: '0.76rem' }}>
-            {latestForecast?.latencyMs != null ? `Latency: ${latestForecast.latencyMs.toFixed(1)} ms` : '—'}
+          <div className="muted">
+            {latestForecast?.latencyMs != null ? `Answered in ${latestForecast.latencyMs.toFixed(1)} ms` : '—'}
           </div>
         </div>
-        <div className="card">
-          <div className="muted">Open Alerts</div>
-          <div className="stat-value" style={{ color: openAlerts.length > 0 ? 'var(--warning)' : 'var(--accent)' }}>
-            {openAlerts.length}
-          </div>
-          <div className="muted" style={{ fontSize: '0.76rem' }}>
-            {currentBuilding ? `${currentBuilding.name} (${currentBuilding.unit})` : 'No building selected'}
-          </div>
+        <div className="card kpi">
+          <div className="kpi-head"><span className="kpi-icon"><BellRing size={18} /></span>Open alerts</div>
+          <div className="stat-value">{openAlerts.length}</div>
+          <div className="muted">{openAlerts.length > 0 ? 'Waiting for you' : 'Nothing to do'}</div>
         </div>
       </div>
 
-      <div className="card">
-        <div className="card-header">
-          <h3 className="card-title">Consumption History &amp; Next-Step Forecast (90% Interval)</h3>
-          <span className="muted">
-            {currentBuilding ? `Step: ${currentBuilding.stepMinutes} min • Unit: ${currentBuilding.unit}` : ''}
-          </span>
-        </div>
-        <div style={{ width: '100%', height: 340 }}>
-          {chartData.length === 0 ? (
-            <div className="muted" style={{ display: 'grid', placeItems: 'center', height: '100%' }}>
-              No observations available for this building. Import a CSV from the CSV Import page.
+      <div className="forecast-row">
+        <section className="chart-panel">
+          <div className="card-header">
+            <h3>Forecast vs actual</h3>
+            <div className="ranges">
+              {[24, 48, 100].map((n) => (
+                <button key={n} className={`pill ${range === n ? 'on' : ''}`} onClick={() => setRange(n)}>
+                  Last {n}
+                </button>
+              ))}
             </div>
-          ) : (
-            <ResponsiveContainer>
-              <ComposedChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#263449" />
-                <XAxis dataKey="label" tick={{ fill: '#94a3b8', fontSize: 11 }} minTickGap={24} />
-                <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} />
-                <Tooltip
-                  contentStyle={{ background: '#0f172a', border: '1px solid #263449', borderRadius: 8 }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="intervalBand"
-                  fill="rgba(56, 189, 248, 0.25)"
-                  stroke="none"
-                  name="90% Interval"
-                />
-                <Line
-                  type="monotone"
-                  dataKey="actual"
-                  stroke="#10b981"
-                  strokeWidth={2}
-                  dot={false}
-                  name="Actual"
-                />
-                <Line
-                  type="monotone"
-                  dataKey="predicted"
-                  stroke="#f59e0b"
-                  strokeWidth={3}
-                  dot={{ r: 5, fill: '#f59e0b' }}
-                  name="Forecast"
-                />
-              </ComposedChart>
-            </ResponsiveContainer>
-          )}
-        </div>
-      </div>
-
-      <div className="card">
-        <div className="card-header">
-          <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <AlertTriangle size={17} color="var(--warning)" /> Open Alerts (Live)
-          </h3>
-        </div>
-        {openAlerts.length === 0 ? (
-          <div className="muted">No open alerts for this building.</div>
-        ) : (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Level</th>
-                  <th>Predicted</th>
-                  <th>Threshold</th>
-                  <th>Forecast Time</th>
-                  <th>Raised At</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {openAlerts.map((a) => (
-                  <tr key={a.id}>
-                    <td>#{a.id}</td>
-                    <td>
-                      <span className={`badge ${a.level === 'CRITICAL' ? 'badge-danger' : 'badge-warning'}`}>
-                        {a.level}
-                      </span>
-                    </td>
-                    <td>{a.predictedValue.toFixed(3)}</td>
-                    <td>{a.thresholdValue.toFixed(3)}</td>
-                    <td>{a.predictionFor.replace('T', ' ')}</td>
-                    <td>{a.raisedAt.replace('T', ' ').slice(0, 19)}</td>
-                    <td>
-                      <button className="btn btn-secondary btn-sm" onClick={() => handleAck(a.id)}>
-                        <CheckCircle2 size={14} /> Acknowledge
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
           </div>
-        )}
+          <div className="chart-body">
+            <div className="chart-box">
+              {visibleData.length === 0 ? (
+                <div className="chart-empty">No data for this building. Import a file on the CSV import tab.</div>
+              ) : (
+                <ResponsiveContainer>
+                  <ComposedChart data={visibleData}>
+                    <CartesianGrid vertical={false} strokeDasharray="2 4" stroke="#44444a" />
+                    <XAxis dataKey="label" tick={{ fill: '#b4b4bb', fontSize: 11 }} minTickGap={32} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fill: '#b4b4bb', fontSize: 11 }} axisLine={false} tickLine={false} />
+                    <Tooltip contentStyle={{ background: '#ffffff', border: 0, borderRadius: 10, color: '#1c1c1f' }} />
+                    <Area type="monotone" dataKey="intervalBand" fill="rgba(232, 112, 82, 0.35)" stroke="none" name="90% range" />
+                    <Line type="monotone" dataKey="actual" stroke="#ffffff" strokeWidth={2} dot={false} name="Actual" />
+                    <Line type="monotone" dataKey="predicted" stroke="#e87052" strokeWidth={3} dot={{ r: 6, fill: '#e87052' }} name="Forecast" />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              )}
+            </div>
+            <div className="peak">
+              <span>Peak shown</span>
+              <strong>{peak != null ? peak.toFixed(3) : '—'}</strong> {unit}
+            </div>
+          </div>
+        </section>
+
+        <section className="card">
+          <div className="card-header">
+            <h3 className="card-title">Open alerts</h3>
+          </div>
+          {openAlerts.length === 0 ? (
+            <div className="muted">No open alerts for this building.</div>
+          ) : (
+            <ul className="alert-list">
+              {openAlerts.map((a) => (
+                <li key={a.id}>
+                  <div className="alert-line">
+                    <span className={`badge ${a.level === 'CRITICAL' ? 'badge-danger' : 'badge-warning'}`}>{a.level}</span>
+                    <span className="muted">#{a.id}</span>
+                  </div>
+                  <div>
+                    Predicted <strong>{a.predictedValue.toFixed(3)}</strong>, limit {a.thresholdValue.toFixed(3)}
+                  </div>
+                  <div className="muted">For {a.predictionFor.replace('T', ' ')}</div>
+                  <button className="btn btn-secondary btn-sm" onClick={() => handleAck(a.id)}>
+                    <CheckCircle2 size={14} /> Acknowledge
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
     </>
   );
 }
-

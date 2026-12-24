@@ -1,13 +1,8 @@
 import { useCallback, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import {
-  Activity,
   BellRing,
-  Cpu,
-  LayoutDashboard,
   LogOut,
-  SlidersHorizontal,
-  UploadCloud,
   Wifi,
   WifiOff,
   Zap,
@@ -29,58 +24,49 @@ export function Layout() {
 
   return (
     <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-icon">
-            <Zap size={18} />
-          </div>
-          <div>
-            <div>EnergyTwin</div>
-            <div className="muted" style={{ fontSize: '0.72rem' }}>Smart Grid Console</div>
-          </div>
+      <aside className="rail">
+        <div className="rail-logo" title="EnergyTwin Smart">
+          <Zap size={20} />
         </div>
-
-        <nav className="nav-links">
-          <NavLink to="/" end className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-            <LayoutDashboard size={17} /> Dashboard
+        <div className="rail-group">
+          <NavLink to="/alerts" className="rail-btn" title="Alerts" aria-label="Alerts">
+            <BellRing size={18} />
           </NavLink>
-          <NavLink to="/thresholds" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-            <SlidersHorizontal size={17} /> Thresholds
-          </NavLink>
-          <NavLink to="/alerts" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-            <BellRing size={17} /> Alerts
-          </NavLink>
-          <NavLink to="/models" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-            <Cpu size={17} /> Models &amp; Accuracy
-          </NavLink>
-          <NavLink to="/import" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-            <UploadCloud size={17} /> CSV Import
-          </NavLink>
-        </nav>
-
-        <div className="card" style={{ padding: '0.85rem' }}>
-          <div style={{ fontSize: '0.86rem', fontWeight: 600 }}>{user?.username}</div>
-          <div className="muted" style={{ fontSize: '0.75rem', marginBottom: '0.6rem' }}>
-            {user?.roles.join(', ')}
-          </div>
-          <button className="btn btn-secondary btn-sm" style={{ width: '100%' }} onClick={logout}>
-            <LogOut size={14} /> Sign out
-          </button>
+          <span
+            className={`rail-btn ${wsConnected ? 'live' : ''}`}
+            title={wsConnected ? 'Live alerts connected' : 'Live alerts offline'}
+          >
+            {wsConnected ? <Wifi size={18} /> : <WifiOff size={18} />}
+          </span>
         </div>
+        <button
+          className="rail-btn rail-end"
+          onClick={logout}
+          title={`Sign out ${user?.username ?? ''}`}
+          aria-label="Sign out"
+        >
+          <LogOut size={18} />
+        </button>
       </aside>
 
       <div className="main-area">
         <header className="topbar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.9rem' }}>
-            <Activity size={16} color="var(--accent)" />
-            <span className="muted">API Gateway:</span>
-            <code>http://localhost:8080</code>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <span className={`badge ${wsConnected ? 'badge-success' : 'badge-neutral'}`}>
-              {wsConnected ? <Wifi size={12} /> : <WifiOff size={12} />}
-              {wsConnected ? 'Alerts WS Live' : 'Alerts WS Offline'}
-            </span>
+          <nav className="tabs">
+            {[
+              ['/', 'Forecast'],
+              ['/thresholds', 'Thresholds'],
+              ['/alerts', 'Alerts'],
+              ['/models', 'Models & accuracy'],
+              ['/import', 'CSV import'],
+            ].map(([to, label]) => (
+              <NavLink key={to} to={to} end={to === '/'} className="tab">
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+          <div className="who">
+            <strong>{user?.username}</strong>
+            <span className="muted">{user?.roles.join(', ')}</span>
           </div>
         </header>
 
