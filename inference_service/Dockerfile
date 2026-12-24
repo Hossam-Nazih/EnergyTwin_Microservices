@@ -3,7 +3,7 @@ FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /srv
 COPY inference_service/requirements.txt inference_service/requirements.txt
-RUN pip install --no-cache-dir -r inference_service/requirements.txt
+RUN pip install --no-cache-dir --only-binary :all: -r inference_service/requirements.txt
 COPY inference_service/*.py inference_service/
 COPY models/ models/
 RUN useradd --no-create-home app

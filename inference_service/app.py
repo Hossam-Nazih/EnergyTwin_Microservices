@@ -65,7 +65,7 @@ def load():
         meta = info["meta"]
         entry = {"meta": meta, "results": info["results"], "models": {}}
         for slug, build in BUILD.items():
-            nets, digest = [], hashlib.sha1()
+            nets, digest = [], hashlib.sha256()
             for seed in SEEDS:
                 path = os.path.join(MODELS, f"{key}_{slug}_{seed}.pt")
                 net = build(len(meta["channels"]), meta["y_col"])

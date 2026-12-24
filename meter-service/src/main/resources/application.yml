@@ -9,8 +9,8 @@ spring:
     import: "optional:configserver:${CONFIG_URL:http://localhost:8888}"
   servlet:
     multipart:
-      max-file-size: 20MB
-      max-request-size: 20MB
+      max-file-size: 8MB
+      max-request-size: 8MB
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/meter_db}
     username: ${DB_USER:energytwin}

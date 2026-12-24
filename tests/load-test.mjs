@@ -2,7 +2,13 @@
  * Gateway load test (zero dependencies, Node 22+).
  * Usage: node tests/load-test.mjs [baseUrl=http://localhost:8080] [concurrency=10] [requests=100]
  */
-const baseUrl = process.argv[2] || 'http://localhost:8080';
+// only the local gateway is a valid target unless LOAD_ALLOW_REMOTE=1 is set on purpose
+const target = new URL(process.argv[2] || 'http://localhost:8080');
+const localHosts = ['localhost', '127.0.0.1', '[::1]'];
+if (!['http:', 'https:'].includes(target.protocol) || (!localHosts.includes(target.hostname) && process.env.LOAD_ALLOW_REMOTE !== '1')) {
+  throw new Error('Refusing to load-test ' + target.origin + ' (set LOAD_ALLOW_REMOTE=1 to allow a remote host)');
+}
+const baseUrl = target.origin;
 const concurrency = Number(process.argv[3] || 10);
 const totalRequests = Number(process.argv[4] || 100);
 const username = process.env.LOAD_USER || 'loadtester';
