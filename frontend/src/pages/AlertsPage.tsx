@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, RefreshCw } from 'lucide-react';
 import { api, ApiError } from '../api/client';
+import { useBuildings } from '../hooks/useBuildingName';
 import type { AlertDto, AlertStatus, PageResponse } from '../types';
 
 export function AlertsPage() {
@@ -9,6 +10,7 @@ export function AlertsPage() {
   const [page, setPage] = useState(0);
   const [data, setData] = useState<PageResponse<AlertDto> | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { buildings, nameOf } = useBuildings();
 
   const load = useCallback(async () => {
     setError(null);
@@ -52,16 +54,23 @@ export function AlertsPage() {
       <div className="card-header">
         <h2 className="card-title">Alerts History</h2>
         <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
-          <input
-            className="input"
-            style={{ width: 150 }}
-            placeholder="buildingId..."
+          <select
+            className="select"
+            aria-label="Building"
+            style={{ width: 190 }}
             value={buildingId}
             onChange={(e) => {
               setPage(0);
               setBuildingId(e.target.value);
             }}
-          />
+          >
+            <option value="">All buildings</option>
+            {buildings.map((b) => (
+              <option key={b.id} value={String(b.id)}>
+                {b.name}
+              </option>
+            ))}
+          </select>
           <select
             className="select"
             style={{ width: 160 }}
@@ -112,7 +121,7 @@ export function AlertsPage() {
                 {data.content.map((a) => (
                   <tr key={a.id}>
                     <td>#{a.id}</td>
-                    <td>{a.buildingId}</td>
+                    <td>{nameOf(a.buildingId)}</td>
                     <td>
                       <span className={`badge ${a.level === 'CRITICAL' ? 'badge-danger' : 'badge-warning'}`}>
                         {a.level}
@@ -135,14 +144,14 @@ export function AlertsPage() {
                     <td>{a.thresholdValue.toFixed(3)}</td>
                     <td>{a.predictionFor.replace('T', ' ')}</td>
                     <td>{a.raisedAt.replace('T', ' ').slice(0, 19)}</td>
-                    <td className="muted">{a.ackBy ? a.ackBy.slice(0, 8) : '—'}</td>
+                    <td className="muted">{a.ackBy ? a.ackBy.slice(0, 8) : '-'}</td>
                     <td>
                       {a.status === 'OPEN' ? (
                         <button className="btn btn-primary btn-sm" onClick={() => handleAck(a.id)}>
                           <CheckCircle2 size={13} /> Acknowledge
                         </button>
                       ) : (
-                        <span className="muted">—</span>
+                        <span className="muted">-</span>
                       )}
                     </td>
                   </tr>
@@ -177,4 +186,3 @@ export function AlertsPage() {
     </div>
   );
 }
-

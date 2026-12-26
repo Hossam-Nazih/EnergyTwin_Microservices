@@ -16,8 +16,8 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Duration;
 
 /**
- * Calls the Python ai-inference service with a timeout, up to 3 attempts (200 ms apart) and a circuit breaker.
- * 4xx answers (unknown building/model, window too short) are business errors: no retry, they do not open the breaker.
+ * Calls the Python service: timeout, 3 tries, circuit breaker.
+ * A 4xx answer is our mistake, so we don't retry it.
  */
 @Component
 public class AiInferenceClient {
@@ -34,8 +34,7 @@ public class AiInferenceClient {
         this.rest = RestClient.builder().baseUrl(url).requestFactory(f).build();
     }
 
-    // Retry wraps the circuit breaker, so the fallback must be on @Retry: on the inner annotation it would turn
-    // the first failure into a 503 before any retry could happen
+    // keep the fallback on @Retry, on the circuit breaker it would stop the retries
     @Retry(name = "ai", fallbackMethod = "rejected")
     @CircuitBreaker(name = "ai")
     public AiResponse predict(AiRequest req) {

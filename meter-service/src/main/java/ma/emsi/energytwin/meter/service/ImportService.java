@@ -24,13 +24,10 @@ import java.time.format.DateTimeParseException;
 import java.util.*;
 
 /**
- * Asynchronous CSV import. Header: {@code timestamp,<column>,<column>...}. The target is the column named
- * "value" or, if there is none, the first column; all columns are stored (they are the multivariate
- * history sent to the forecaster). Timestamps: ISO local date-time or "yyyy-MM-dd HH:mm[:ss]".
- *
- * Missing or non-numeric cells and missing time steps are filled CAUSALLY: forward-fill with the last known
- * value of the same column only (never a later one, so no future information leaks into the series).
- * At most MAX_GAP_STEPS consecutive steps are filled; longer gaps stay empty.
+ * CSV import, runs in the background. Header: timestamp, then the columns.
+ * We predict the "value" column, or the first one if there is no "value".
+ * A missing value takes the last known one, never a later one.
+ * We fill at most MAX_GAP_STEPS in a row.
  */
 @Service
 public class ImportService {
@@ -55,7 +52,7 @@ public class ImportService {
     }
 
     @Async
-    public void runImport(UUID jobId, byte[] content) {
+    public void runImport(UUID jobId, byte[] content, double factor) {
         ImportJob job = jobs.findById(jobId).orElseThrow();   // reassigned after the final save
         try {
             job.setStatus(ImportJob.Status.RUNNING);
@@ -63,6 +60,9 @@ public class ImportService {
             Building b = buildings.findById(job.getBuildingId()).orElseThrow();
 
             Parsed parsed = parse(content, job);
+            for (Double[] cells : parsed.rows().values()) {
+                if (cells[parsed.targetIdx()] != null) cells[parsed.targetIdx()] *= factor;
+            }
             Result res = tx.execute(s -> store(b, parsed));
 
             job.setRowsImported(res.real);

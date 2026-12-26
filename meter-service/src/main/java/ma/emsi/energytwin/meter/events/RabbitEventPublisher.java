@@ -12,7 +12,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.stereotype.Component;
 
-/** Publishes to the topic exchange energytwin.events (design section 2.9). Active unless energytwin.events.enabled=false. */
+/** Publishes to the topic exchange energytwin.events. Active unless energytwin.events.enabled=false. */
 @Configuration
 @ConditionalOnProperty(name = "energytwin.events.enabled", havingValue = "true", matchIfMissing = true)
 public class RabbitEventPublisher {

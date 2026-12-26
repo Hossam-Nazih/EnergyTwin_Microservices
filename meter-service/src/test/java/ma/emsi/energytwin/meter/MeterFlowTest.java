@@ -48,7 +48,7 @@ class MeterFlowTest {
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         long id = json.readTree(created).get("id").asLong();
         mvc.perform(post("/api/buildings").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"code\":\"B\",\"name\":\"dup\",\"stepMinutes\":60,\"unit\":\"kW\"}")).andExpect(status().isConflict());
+                .content("{\"code\":\"B\",\"name\":\"Second house\",\"stepMinutes\":60,\"unit\":\"kW\"}")).andExpect(status().isCreated());
 
         // 02:00 has an empty value, 03:00 is absent: both must be forward-filled with 2.0 (never with the later 5.0)
         String csv = "timestamp,value\n2024-01-01T00:00:00,1.0\n2024-01-01T01:00:00,2.0\n2024-01-01T02:00:00,\n2024-01-01T04:00:00,5.0\n";
@@ -107,6 +107,16 @@ class MeterFlowTest {
                 .andExpect(status().isAccepted());
         Thread.sleep(800);
         mvc.perform(get("/api/buildings/" + id + "/quality").header("Authorization", user)).andExpect(jsonPath("$.observations").value(5));
+
+        // a file in Wh imported into a kW building (one reading per hour) is divided by 1000
+        var wh = new MockMultipartFile("file", "wh.csv", "text/csv", "timestamp,value\n2024-03-01T00:00:00,1500\n".getBytes());
+        mvc.perform(multipart("/api/data/import").file(wh).param("buildingId", String.valueOf(id)).param("unit", "Wh")
+                .header("Authorization", user)).andExpect(status().isAccepted());
+        Thread.sleep(800);
+        mvc.perform(get("/api/observations").param("buildingId", String.valueOf(id)).param("from", "2024-03-01T00:00:00")
+                .header("Authorization", user)).andExpect(jsonPath("$.content[0].value").value(1.5));
+        mvc.perform(multipart("/api/data/import").file(wh).param("buildingId", String.valueOf(id)).param("unit", "litres")
+                .header("Authorization", user)).andExpect(status().isBadRequest());
 
         // bad file -> FAILED job with a message
         var bad = new MockMultipartFile("file", "bad.csv", "text/csv", "foo\n1,2\n".getBytes());

@@ -14,8 +14,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 
 /**
- * Defence in depth: every servlet-based service re-validates the JWT even though the gateway already did.
- * Principal = user id (JWT subject); authorities = ROLE_<role>.
+ * Each service checks the token again, even after the gateway.
  */
 public class JwtBearerFilter extends OncePerRequestFilter {
 

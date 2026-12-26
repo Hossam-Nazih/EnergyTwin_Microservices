@@ -4,7 +4,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.cloud.config.server.EnableConfigServer;
 
-/** Central configuration (design, sprint 1): serves config-repo, one file per service and per profile. */
+/** Serves the settings in config-repo to the other services. */
 @EnableConfigServer
 @SpringBootApplication
 public class ConfigServerApplication {

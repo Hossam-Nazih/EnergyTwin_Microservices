@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useAlertSocket } from '../hooks/useAlertSocket';
+import { useBuildings } from '../hooks/useBuildingName';
 import type { AlertDto } from '../types';
 
 export function Layout() {
@@ -21,6 +22,7 @@ export function Layout() {
   }, []);
 
   const wsConnected = useAlertSocket(handleLiveAlert);
+  const { nameOf } = useBuildings(toasts.length);
 
   return (
     <div className="app-shell">
@@ -80,7 +82,7 @@ export function Layout() {
           {toasts.map((t) => (
             <div key={`${t.id}-${t.raisedAt}`} className="toast">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.25rem' }}>
-                <strong>{t.level} Alert • Building {t.buildingId}</strong>
+                <strong>{t.level} alert, {nameOf(t.buildingId)}</strong>
                 <button
                   className="btn btn-secondary btn-sm"
                   onClick={() => setToasts((prev) => prev.filter((item) => item.id !== t.id))}

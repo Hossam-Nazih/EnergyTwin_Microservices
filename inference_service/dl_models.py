@@ -1,4 +1,4 @@
-"""The deep learning networks of the study (Mouad's DL extension), copied from its notebooks so the saved weights load."""
+"""Our deep learning networks, copied from the notebooks so the saved weights load."""
 import torch
 import torch.nn as nn
 import torch.nn.functional as F

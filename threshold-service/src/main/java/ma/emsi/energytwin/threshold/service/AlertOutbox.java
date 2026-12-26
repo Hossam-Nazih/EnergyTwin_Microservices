@@ -13,9 +13,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 /**
- * Publishes AlertRaised for saved alerts. The alert row stays "pending" until the broker accepts the message,
- * so a broker outage delays the event instead of losing it. Delivery is at-least-once: the event id is derived
- * from the alert id so that consumers can recognise a repeat.
+ * Sends AlertRaised. The alert stays "pending" until RabbitMQ accepts it.
+ * It can be sent twice, the event id lets the receiver notice.
  */
 @Component
 public class AlertOutbox {

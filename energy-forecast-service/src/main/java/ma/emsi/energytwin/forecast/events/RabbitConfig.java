@@ -14,10 +14,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * RabbitMQ topology of the design (section 2.9): topic exchange energytwin.events, durable queues, each with a
- * dead-letter queue "<queue>.dlq" (reached through the default exchange after the 3 listener retries).
- * threshold.q.forecasts is declared here too, so no ForecastCreated is lost if threshold-service starts later;
- * declaring a queue twice with identical arguments is harmless (threshold-service must use the same arguments).
+ * Exchange energytwin.events. Every queue has a .dlq queue for messages that fail 3 times.
+ * threshold.q.forecasts is also declared here so nothing is lost if threshold-service starts late.
+ * Both services must declare it with the same arguments.
  */
 @Configuration
 @ConditionalOnProperty(name = "energytwin.events.enabled", havingValue = "true", matchIfMissing = true)

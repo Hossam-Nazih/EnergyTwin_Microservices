@@ -15,8 +15,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Fixed one-minute window per client address, with a much lower limit on login/register (password guessing).
- * In memory: correct for the single gateway instance of this project; several instances would need Redis.
+ * Counts requests per address each minute. Login and register get a lower limit.
+ * The counters are in memory, fine because we run only one gateway.
  */
 @Component
 public class RateLimitGlobalFilter implements GlobalFilter, Ordered {

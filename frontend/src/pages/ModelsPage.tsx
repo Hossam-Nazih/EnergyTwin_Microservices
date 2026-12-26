@@ -1,7 +1,8 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { GitCompare } from 'lucide-react';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api, ApiError } from '../api/client';
+import { typeLabel } from '../buildingTypes';
 import type { AccuracyDto, BuildingDto, ComparisonDto } from '../types';
 
 const MODELS = ['tft', 'wavenet', 'bilstm_attention', 'bigru_attention', 'gru', 'lstm'];
@@ -77,7 +78,7 @@ export function ModelsPage() {
             {buildings.length === 0 && <option value="">No buildings available</option>}
             {buildings.map((b) => (
               <option key={b.id} value={b.id}>
-                #{b.id} — {b.code} ({b.name})
+                {b.name} ({typeLabel(b.code)})
               </option>
             ))}
           </select>
@@ -123,7 +124,7 @@ export function ModelsPage() {
                 {comparison.a.predictedValue.toFixed(4)} {comparison.a.unit}
               </div>
               <div className="muted" style={{ fontSize: '0.8rem', marginTop: '0.25rem' }}>
-                90% CI: {comparison.a.intervalLow.toFixed(3)} – {comparison.a.intervalHigh.toFixed(3)}
+                90% CI: {comparison.a.intervalLow.toFixed(3)} to {comparison.a.intervalHigh.toFixed(3)}
               </div>
             </div>
             <div className="card" style={{ background: 'var(--bg)' }}>
@@ -132,7 +133,7 @@ export function ModelsPage() {
                 {comparison.b.predictedValue.toFixed(4)} {comparison.b.unit}
               </div>
               <div className="muted" style={{ fontSize: '0.8rem', marginTop: '0.25rem' }}>
-                90% CI: {comparison.b.intervalLow.toFixed(3)} – {comparison.b.intervalHigh.toFixed(3)}
+                90% CI: {comparison.b.intervalLow.toFixed(3)} to {comparison.b.intervalHigh.toFixed(3)}
               </div>
             </div>
             <div className="card" style={{ background: 'var(--bg)' }}>

@@ -1,6 +1,6 @@
 package ma.emsi.energytwin.common.events;
 
-/** RabbitMQ topology agreed in Sprint 2 (section 2.9 of the design document). */
+/** RabbitMQ names used by all the services. */
 public final class EventNames {
     private EventNames() {}
 

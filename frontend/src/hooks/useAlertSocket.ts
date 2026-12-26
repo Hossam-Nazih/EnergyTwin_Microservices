@@ -4,11 +4,8 @@ import { API_BASE_URL, getFreshAccessToken } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import type { AlertDto } from '../types';
 
-/**
- * Live alerts. An admin receives every alert (/topic/alerts); another user only receives the alerts of
- * their own thresholds (/user/queue/alerts). Before every (re)connection a fresh token is read, so the
- * line reconnects by itself after the 15 minutes of the access token.
- */
+// Live alerts. The admin gets all of them, other users only their own.
+// We read a new token before reconnecting, because it expires after 15 minutes.
 export function useAlertSocket(onAlert: (alert: AlertDto) => void, buildingId?: string) {
   const [connected, setConnected] = useState(false);
   const callbackRef = useRef(onAlert);

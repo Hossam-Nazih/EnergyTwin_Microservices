@@ -21,9 +21,8 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Single point of JWT verification. Public paths pass through; every other request needs a valid
- * Bearer token. The verified identity is forwarded to services as X-User-Id / X-User-Roles
- * (incoming values of these headers are always overwritten, so a client cannot forge them).
+ * Checks the token here. Public paths don't need one.
+ * We always overwrite X-User-Id and X-User-Roles so a client can't fake them.
  */
 @Component
 public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {

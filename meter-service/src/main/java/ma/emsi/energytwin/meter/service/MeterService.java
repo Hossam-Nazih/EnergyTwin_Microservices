@@ -47,9 +47,17 @@ public class MeterService {
 
     @Transactional
     public BuildingDto createBuilding(BuildingRequest r, UUID owner) {
-        if (buildings.existsByCode(r.code())) throw new ResponseStatusException(HttpStatus.CONFLICT, "Building code already used");
         return toDto(buildings.save(new Building(r.code(), r.name(), r.timezone() == null ? "UTC" : r.timezone(),
                 r.stepMinutes(), r.unit(), owner)));
+    }
+
+    /** What to multiply the file's consumption by to get the building's unit (Wh or kW). */
+    static double unitFactor(String fileUnit, Building b) {
+        if (fileUnit == null || fileUnit.equalsIgnoreCase(b.getUnit())) return 1.0;
+        double whPerKw = 1000.0 * b.getStepMinutes() / 60.0;
+        if (fileUnit.equalsIgnoreCase("kW") && b.getUnit().equalsIgnoreCase("Wh")) return whPerKw;
+        if (fileUnit.equalsIgnoreCase("Wh") && b.getUnit().equalsIgnoreCase("kW")) return 1.0 / whPerKw;
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unit must be Wh or kW");
     }
 
     Building building(Long id) {
@@ -58,14 +66,14 @@ public class MeterService {
 
     // ---- import
     @Transactional
-    public ImportJobDto startImport(Long buildingId, String filename, byte[] content) {
-        building(buildingId);
+    public ImportJobDto startImport(Long buildingId, String filename, byte[] content, String unit) {
+        double factor = unitFactor(unit, building(buildingId));
         if (content == null || content.length == 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Empty file");
         ImportJob job = jobs.saveAndFlush(new ImportJob(buildingId, filename == null ? "upload.csv" : filename));
         // run after the job row is committed so the async worker can see it
         org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
                 new org.springframework.transaction.support.TransactionSynchronization() {
-                    @Override public void afterCommit() { importer.runImport(job.getId(), content); }
+                    @Override public void afterCommit() { importer.runImport(job.getId(), content, factor); }
                 });
         return toDto(job);
     }

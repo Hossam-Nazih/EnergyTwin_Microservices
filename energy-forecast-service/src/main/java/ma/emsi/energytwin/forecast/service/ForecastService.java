@@ -64,10 +64,7 @@ public class ForecastService {
         return new ComparisonDto(buildingId, pa, pb, Math.abs(pa.predictedValue() - pb.predictedValue()));
     }
 
-    /**
-     * The models need different amounts of history (one week of history, up to 1009 steps); ai-inference takes what each one needs from the
-     * end. A building that has less can still be served by the models with a shorter window.
-     */
+    // models need different history lengths (up to 1009 steps), each one takes what it needs
     private MeterWindow history(long buildingId) {
         try {
             return meter.window(buildingId, window);

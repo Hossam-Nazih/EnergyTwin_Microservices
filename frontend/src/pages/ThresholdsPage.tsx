@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { api, ApiError } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import type { AlertLevel, BuildingDto, ThresholdDto } from '../types';
@@ -13,10 +13,9 @@ export function ThresholdsPage() {
   const [success, setSuccess] = useState<string | null>(null);
 
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [buildingId, setBuildingId] = useState('1');
+  const [buildingId, setBuildingId] = useState('');
   const [name, setName] = useState('');
-  const [value, setValue] = useState('2.5');
-  const [unit, setUnit] = useState('kW');
+  const [value, setValue] = useState('');
   const [level, setLevel] = useState<AlertLevel>('WARNING');
   const [active, setActive] = useState(true);
 
@@ -44,8 +43,7 @@ export function ThresholdsPage() {
   function resetForm() {
     setEditingId(null);
     setName('');
-    setValue('2.5');
-    setUnit('kW');
+    setValue('');
     setLevel('WARNING');
     setActive(true);
   }
@@ -55,12 +53,15 @@ export function ThresholdsPage() {
     setBuildingId(t.buildingId);
     setName(t.name);
     setValue(String(t.value));
-    setUnit(t.unit);
     setLevel(t.level);
     setActive(t.active);
     setError(null);
     setSuccess(null);
   }
+
+  // the limit always uses the unit of the building
+  const unit = buildings.find((b) => String(b.id) === buildingId)?.unit ?? 'kW';
+  const nameOf = (id: string) => buildings.find((b) => String(b.id) === id)?.name ?? id;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -70,7 +71,7 @@ export function ThresholdsPage() {
       buildingId: buildingId.trim(),
       name: name.trim(),
       value: Number(value),
-      unit: unit.trim() || 'kW',
+      unit,
       level,
       active,
     };
@@ -106,7 +107,7 @@ export function ThresholdsPage() {
     <>
       <div className="card">
         <div className="card-header">
-          <h2 className="card-title">{editingId ? `Edit Threshold #${editingId}` : 'Create Threshold'}</h2>
+          <h2 className="card-title">{editingId ? `Edit threshold #${editingId}` : 'Create a threshold'}</h2>
           {editingId && (
             <button className="btn btn-secondary btn-sm" onClick={resetForm}>
               Cancel Edit
@@ -135,12 +136,12 @@ export function ThresholdsPage() {
           }}
         >
           <div className="field">
-            <label>Building ID</label>
+            <label>Building</label>
             {buildings.length > 0 ? (
               <select className="select" value={buildingId} onChange={(e) => setBuildingId(e.target.value)}>
                 {buildings.map((b) => (
                   <option key={b.id} value={String(b.id)}>
-                    {b.id} — {b.code} ({b.name})
+                    {b.name}
                   </option>
                 ))}
               </select>
@@ -150,7 +151,7 @@ export function ThresholdsPage() {
           </div>
 
           <div className="field">
-            <label>Name</label>
+            <label>Threshold name</label>
             <input
               className="input"
               required
@@ -161,7 +162,7 @@ export function ThresholdsPage() {
           </div>
 
           <div className="field">
-            <label>Value</label>
+            <label>Danger limit ({unit})</label>
             <input
               className="input"
               type="number"
@@ -171,11 +172,6 @@ export function ThresholdsPage() {
               value={value}
               onChange={(e) => setValue(e.target.value)}
             />
-          </div>
-
-          <div className="field">
-            <label>Unit</label>
-            <input className="input" required value={unit} onChange={(e) => setUnit(e.target.value)} />
           </div>
 
           <div className="field">
@@ -206,20 +202,25 @@ export function ThresholdsPage() {
 
       <div className="card">
         <div className="card-header">
-          <h3 className="card-title">Configured Thresholds</h3>
-          <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
-            <input
-              className="input"
-              style={{ width: 170 }}
-              placeholder="Filter buildingId..."
-              value={filterBuilding}
-              onChange={(e) => setFilterBuilding(e.target.value)}
-            />
-          </div>
+          <h3 className="card-title">Your thresholds</h3>
+          <select
+            className="select"
+            aria-label="Show thresholds of"
+            style={{ width: 190 }}
+            value={filterBuilding}
+            onChange={(e) => setFilterBuilding(e.target.value)}
+          >
+            <option value="">All buildings</option>
+            {buildings.map((b) => (
+              <option key={b.id} value={String(b.id)}>
+                {b.name}
+              </option>
+            ))}
+          </select>
         </div>
 
         {thresholds.length === 0 ? (
-          <div className="muted">No thresholds configured yet.</div>
+          <div className="muted">No thresholds yet.</div>
         ) : (
           <div className="table-wrap">
             <table>
@@ -241,7 +242,7 @@ export function ThresholdsPage() {
                   return (
                     <tr key={t.id}>
                       <td>#{t.id}</td>
-                      <td>{t.buildingId}</td>
+                      <td>{nameOf(t.buildingId)}</td>
                       <td>{t.name}</td>
                       <td><strong>{t.value}</strong> {t.unit}</td>
                       <td>
@@ -262,14 +263,14 @@ export function ThresholdsPage() {
                             title={isOwner ? 'Edit' : 'Only the creator can edit'}
                             onClick={() => startEdit(t)}
                           >
-                            <Pencil size={13} /> Edit
+                            Edit
                           </button>
                           <button
-                            className="btn btn-danger btn-sm"
+                            className="btn btn-secondary btn-sm"
                             title={isOwner ? 'Delete' : 'Only the creator can delete'}
                             onClick={() => handleDelete(t.id)}
                           >
-                            <Trash2 size={13} /> Delete
+                            Delete
                           </button>
                         </div>
                       </td>

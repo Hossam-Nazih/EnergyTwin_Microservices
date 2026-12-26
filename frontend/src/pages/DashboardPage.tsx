@@ -1,4 +1,5 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { BellRing, CheckCircle2, Gauge, Play, Plus, TrendingUp } from 'lucide-react';
 import {
   Area,
   CartesianGrid,
@@ -9,8 +10,9 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { BellRing, CheckCircle2, Gauge, Play, Plus, TrendingUp } from 'lucide-react';
 import { api, ApiError } from '../api/client';
+import { Link } from 'react-router-dom';
+import { typeLabel } from '../buildingTypes';
 import { useAuth } from '../context/AuthContext';
 import type { AlertDto, BuildingDto, ObservationDto, PredictionDto } from '../types';
 
@@ -28,12 +30,6 @@ export function DashboardPage() {
   const [range, setRange] = useState(100);
   const [forecasting, setForecasting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const [showNewBuilding, setShowNewBuilding] = useState(false);
-  const [bCode, setBCode] = useState('');
-  const [bName, setBName] = useState('');
-  const [bStep, setBStep] = useState(60);
-  const [bUnit, setBUnit] = useState('kW');
 
   const loadBuildings = useCallback(async () => {
     try {
@@ -110,27 +106,6 @@ export function DashboardPage() {
     }
   }
 
-  async function handleCreateBuilding(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    try {
-      const created = await api.createBuilding({
-        code: bCode.trim(),
-        name: bName.trim(),
-        timezone: 'UTC',
-        stepMinutes: bStep,
-        unit: bUnit.trim() || 'kW',
-      });
-      setBuildings((prev) => [...prev, created]);
-      setSelectedId(created.id);
-      setShowNewBuilding(false);
-      setBCode('');
-      setBName('');
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not create building');
-    }
-  }
-
   const chartData = useMemo(() => {
     const sorted = [...observations].sort((a, b) => a.ts.localeCompare(b.ts));
     const points: Array<{
@@ -165,10 +140,10 @@ export function DashboardPage() {
     <>
       <div className="page-head">
         <div>
-          <h1>Energy forecast</h1>
+          <h1>{currentBuilding ? `Forecast for ${currentBuilding.name}` : 'Energy forecast'}</h1>
           <p className="muted">
             {currentBuilding
-              ? `${currentBuilding.name}, one reading every ${currentBuilding.stepMinutes} min, in ${unit}`
+              ? `One reading every ${currentBuilding.stepMinutes} min, in ${unit}`
               : 'No building selected'}
           </p>
         </div>
@@ -182,14 +157,14 @@ export function DashboardPage() {
             {buildings.length === 0 && <option value="">No buildings yet</option>}
             {buildings.map((b) => (
               <option key={b.id} value={b.id}>
-                #{b.id} {b.code} ({b.name})
+                {b.name} ({typeLabel(b.code)})
               </option>
             ))}
           </select>
           {isAdmin && (
-            <button className="btn btn-secondary" onClick={() => setShowNewBuilding((v) => !v)}>
+            <Link className="btn btn-secondary" to="/import">
               <Plus size={14} /> Add building
-            </button>
+            </Link>
           )}
           <select className="select" aria-label="Model" value={model} onChange={(e) => setModel(e.target.value)}>
             <option value="tft">TFT (Temporal Fusion Transformer)</option>
@@ -205,37 +180,6 @@ export function DashboardPage() {
         </div>
       </div>
 
-        {showNewBuilding && (
-          <form
-            className="card"
-            onSubmit={handleCreateBuilding}
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-              gap: '0.75rem',
-              alignItems: 'end',
-            }}
-          >
-            <div className="field">
-              <label>Code</label>
-              <input className="input" required value={bCode} onChange={(e) => setBCode(e.target.value)} placeholder="B" />
-            </div>
-            <div className="field">
-              <label>Name</label>
-              <input className="input" required value={bName} onChange={(e) => setBName(e.target.value)} placeholder="Household" />
-            </div>
-            <div className="field">
-              <label>Step (min)</label>
-              <input className="input" type="number" min={1} max={1440} value={bStep} onChange={(e) => setBStep(Number(e.target.value))} />
-            </div>
-            <div className="field">
-              <label>Unit</label>
-              <input className="input" required value={bUnit} onChange={(e) => setBUnit(e.target.value)} placeholder="kW" />
-            </div>
-            <button type="submit" className="btn btn-primary">Create</button>
-          </form>
-        )}
-
       {error && (
         <div className="alert-banner alert-error">
           <span>{error}</span>
@@ -247,7 +191,7 @@ export function DashboardPage() {
         <div className="card kpi">
           <div className="kpi-head"><span className="kpi-icon"><TrendingUp size={18} /></span>Next forecast</div>
           <div className="stat-value">
-            {latestForecast ? `${latestForecast.predictedValue.toFixed(3)} ${latestForecast.unit}` : '—'}
+            {latestForecast ? `${latestForecast.predictedValue.toFixed(3)} ${latestForecast.unit}` : '-'}
           </div>
           <div className="muted">
             {latestForecast ? `${latestForecast.model} for ${latestForecast.predictionFor.replace('T', ' ')}` : 'Run a forecast'}
@@ -258,10 +202,10 @@ export function DashboardPage() {
           <div className="stat-value">
             {latestForecast
               ? `${latestForecast.intervalLow.toFixed(3)} to ${latestForecast.intervalHigh.toFixed(3)}`
-              : '—'}
+              : '-'}
           </div>
           <div className="muted">
-            {latestForecast?.latencyMs != null ? `Answered in ${latestForecast.latencyMs.toFixed(1)} ms` : '—'}
+            {latestForecast?.latencyMs != null ? `Answered in ${latestForecast.latencyMs.toFixed(1)} ms` : '-'}
           </div>
         </div>
         <div className="card kpi">
@@ -303,14 +247,14 @@ export function DashboardPage() {
             </div>
             <div className="peak">
               <span>Peak shown</span>
-              <strong>{peak != null ? peak.toFixed(3) : '—'}</strong> {unit}
+              <strong>{peak != null ? peak.toFixed(3) : '-'}</strong> {unit}
             </div>
           </div>
         </section>
 
         <section className="card">
           <div className="card-header">
-            <h3 className="card-title">Open alerts</h3>
+            <h3 className="card-title">Alerts for {currentBuilding?.name ?? 'this building'}</h3>
           </div>
           {openAlerts.length === 0 ? (
             <div className="muted">No open alerts for this building.</div>

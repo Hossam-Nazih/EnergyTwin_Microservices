@@ -26,8 +26,7 @@ export class ApiError extends Error {
   }
 }
 
-// The short-lived access token lives only in memory. The long-lived refresh token is an HttpOnly
-// cookie set by the server: a script running in the page cannot read it (it is not in localStorage).
+// access token stays in memory, the refresh token is an HttpOnly cookie that scripts can't read
 let accessToken: string | null = null;
 
 export function getAccessToken(): string | null {
@@ -177,10 +176,10 @@ export const api = {
       `/api/observations?buildingId=${buildingId}&page=${page}&size=${size}`,
     ),
 
-  importCsv: (buildingId: number, file: File) => {
+  importCsv: (buildingId: number, file: File, unit: string) => {
     const form = new FormData();
     form.append('file', file);
-    return request<ImportJobDto>(`/api/data/import?buildingId=${buildingId}`, {
+    return request<ImportJobDto>(`/api/data/import?buildingId=${buildingId}&unit=${unit}`, {
       method: 'POST',
       body: form,
     });

@@ -27,8 +27,9 @@ public class MeterController {
 
     @PostMapping("/api/data/import")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public ImportJobDto importCsv(@RequestParam Long buildingId, @RequestParam("file") MultipartFile file) throws IOException {
-        return service.startImport(buildingId, file.getOriginalFilename(), file.getBytes());
+    public ImportJobDto importCsv(@RequestParam Long buildingId, @RequestParam("file") MultipartFile file,
+            @RequestParam(required = false) String unit) throws IOException {
+        return service.startImport(buildingId, file.getOriginalFilename(), file.getBytes(), unit);
     }
 
     @GetMapping("/api/data/import/{jobId}")

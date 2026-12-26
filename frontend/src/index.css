@@ -376,3 +376,7 @@ button.rail-btn { cursor: pointer; }
 
 .brand { display: flex; align-items: center; gap: 0.65rem; font-weight: 700; font-size: 1.05rem; }
 .brand-icon { width: 40px; height: 40px; border-radius: 50%; background: var(--danger-soft); color: #e87052; display: grid; place-items: center; }
+
+/* levels and statuses as plain words, no coloured pills */
+.badge { display: inline-block; padding: 0; background: none; border: 0; border-radius: 0; font-size: 0.9rem; font-weight: 600; text-transform: lowercase; }
+.badge::first-letter { text-transform: uppercase; }
