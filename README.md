@@ -226,8 +226,10 @@ Jenkins builds and tests the project, then SonarQube checks the code. See [`ci/`
 
 **Demo video**
 
-[Watch the demo (2 minutes)](assets/demo.webm): import two buildings, set limits, run a forecast, get the alert
+Two minutes: import two buildings, set limits, run a forecast, get the alert
 and compare two models.
+
+https://github.com/user-attachments/assets/c2580fbc-269f-4cac-ab4e-c3b84f567d25
 
 ## Contributing
 
